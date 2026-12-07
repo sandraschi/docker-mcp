@@ -184,3 +184,7 @@ _dashboard/
 
 # MCPB pack staging (fresh-copied each pack — never commit)
 mcpb/src/
+
+# editor and agent backup files
+*.bak-*
+*.bak_*
