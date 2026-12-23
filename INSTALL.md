@@ -15,7 +15,7 @@ Node.js, Rust or `just` to use them.
 2. Run it. It installs per user (no admin prompt) and is unsigned, so Windows SmartScreen may warn: choose **More info → Run anyway**
 3. Launch **Docker MCP** from the Start menu
 
-This installs the dashboard and the backend. The app starts its own backend on `127.0.0.1:11240`; it does not
+This installs the dashboard and the backend. The app starts its own backend on `127.0.0.1:11292`; it does not
 collide with a dev stack on 10806/10807.
 
 ## Option B — Claude Desktop bundle (.mcpb)

@@ -42,10 +42,10 @@ whose `/mcp` is dead) means the stdio instance starts normally on its own.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DOCKER_MCP_API_URL` | *(unset)* | Probe only this base URL (e.g. `http://127.0.0.1:11240`) |
+| `DOCKER_MCP_API_URL` | *(unset)* | Probe only this base URL (e.g. `http://127.0.0.1:11292`) |
 | `DOCKER_MCP_NO_PROXY` | *(unset)* | `1` = never proxy, always run standalone |
 
-Without `DOCKER_MCP_API_URL` the probe tries the installed app's backend `127.0.0.1:11240`, then the
+Without `DOCKER_MCP_API_URL` the probe tries the installed app's backend `127.0.0.1:11292`, then the
 dev stack `127.0.0.1:10807`. The probe runs once at startup: if the backend dies mid-session, proxied
 calls fail until it returns or the client restarts the stdio process.
 

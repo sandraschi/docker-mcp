@@ -41,7 +41,7 @@ just bootstrap      # deps + pre-commit hooks (ruff AND biome run on every commi
 | Port | What |
 |------|------|
 | 10806 / 10807 | Dev web UI / dev backend (`start.ps1`) |
-| 11239 (reserved) / **11240** | Installed desktop app (`docker-mcp-native`): **operator backend** on 11240. Never the dev ports, so the app and a dev stack run side by side. |
+| 11291 (reserved) / **11292** | Installed desktop app (`docker-mcp-native`): **operator backend** on 11292. Never the dev ports, so the app and a dev stack run side by side. |
 
 Claim new ports with `mcp-central-docs/fleet-gate/claim_ports.py`; never hardcode one.
 
