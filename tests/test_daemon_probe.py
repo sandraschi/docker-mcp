@@ -128,4 +128,4 @@ def test_opt_out(serve, monkeypatch):
 
 
 def test_default_candidates_are_operator_then_dev():
-    assert daemon_probe.candidate_bases() == ["http://127.0.0.1:11240", "http://127.0.0.1:10807"]
+    assert daemon_probe.candidate_bases() == ["http://127.0.0.1:11292", "http://127.0.0.1:10807"]

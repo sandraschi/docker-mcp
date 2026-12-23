@@ -15,7 +15,7 @@ proxy to a half-dead daemon is worse than no proxy. A candidate is used only if 
 2. ``POST /mcp`` ``initialize`` answers 200 within 3 s (rejects a backend whose MCP mount is dead).
 
 Candidates, in order: ``DOCKER_MCP_API_URL`` (single override), the installed app's operator
-backend ``127.0.0.1:11240``, the dev stack ``127.0.0.1:10807``. ``DOCKER_MCP_NO_PROXY=1`` disables
+backend ``127.0.0.1:11292``, the dev stack ``127.0.0.1:10807``. ``DOCKER_MCP_NO_PROXY=1`` disables
 proxying. The probe runs once at startup: if the daemon dies mid-session, proxied calls fail until
 it returns or the client restarts this process.
 """
@@ -28,7 +28,7 @@ import sys
 
 import httpx
 
-DEFAULT_BASES = ("http://127.0.0.1:11240", "http://127.0.0.1:10807")
+DEFAULT_BASES = ("http://127.0.0.1:11292", "http://127.0.0.1:10807")
 HEALTH_TIMEOUT_S = 2.0
 INIT_TIMEOUT_S = 3.0
 _INIT_BODY = {

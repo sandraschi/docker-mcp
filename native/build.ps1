@@ -28,7 +28,7 @@ foreach ($dir in $frontendDirs) {
 
         # Operator backend port (docker-mcp-native claim). Same value as backend.rs BACKEND_PORT
         # and tauri.conf.json; the backend-embedded dist must match the Tauri-served one.
-        $env:VITE_API_BASE = "http://127.0.0.1:11240"
+        $env:VITE_API_BASE = "http://127.0.0.1:11292"
         npm run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
         Pop-Location

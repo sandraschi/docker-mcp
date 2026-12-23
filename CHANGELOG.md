@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed (2026-12-23)
+- The installed app's backend port is now 11292 (was 11240, which the fleet registry gave to
+  universal-actuator-mcp). Registered as `docker-mcp-native`. The stdio server looks for the
+  installed app on 11292, so an app installed before this change is only found with
+  `DOCKER_MCP_API_URL=http://127.0.0.1:11240`.
+
 ### Added (2026-10-03 session)
 - **List/card views + export everywhere**: containers/images/networks/volumes pages with richer columns (age, size, ports/network chips, compose project, gateway), sort, filters (state/tag/driver/origin/usage), CSV/JSON export of the filtered set.
 - **Image provenance**: fleet-local vs Docker Hub/GHCR/lscr/GCR classification with fleet-repo match, Hub + GitHub links, in-use badges, origin/usage filters.

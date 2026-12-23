@@ -17,7 +17,7 @@ const BACKEND_NAME: &str = "docker-mcp-backend.exe";
 // Operator backend port (claimed as docker-mcp-native). Never the dev backend port 10807:
 // the installed app and `start.ps1` must run side by side. Keep in sync with
 // tauri.conf.json (VITE_API_BASE + CSP connect-src) and scripts/cua-nsis-config.json.
-const BACKEND_PORT: u16 = 11240;
+const BACKEND_PORT: u16 = 11292;
 const BACKEND_TAG: &str = "docker-mcp-backend-x86_64-pc-windows-msvc.exe";
 const ENV_PORT: &str = "MCP_PORT";
 const ENV_HOST: &str = "MCP_HOST";
