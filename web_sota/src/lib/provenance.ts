@@ -185,5 +185,6 @@ export function describeImage(
   if (runs) bits.push(`runs: ${runs.slice(0, 90)}${runs.length > 90 ? "…" : ""}`);
   if (bits.length === 0)
     return "No summary available — open the detail page for config, env and layer history.";
-  return `Third-party image — ${bits.join("; ")}.`;
+  const origin = OFFICIAL.has(splitRefTag(ref)[0]) ? "Docker Hub official" : "Third-party";
+  return `${origin} image - ${bits.join("; ")}.`;
 }

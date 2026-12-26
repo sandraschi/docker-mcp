@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ToolsHarnessExplainer } from "@/components/tools-harness-explainer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { API_BASE } from "@/lib/api";
+import { API_BASE, BACKEND_PORT } from "@/lib/api";
 import { formatBytes, imageRef, resourceHref } from "@/lib/format";
 import { useConnection } from "@/store/connection";
 
@@ -275,7 +275,8 @@ export function Dashboard() {
           separate page for each one.
         </p>
         <p className="text-xs text-slate-500 mt-1">
-          Backend port 10807 · MCP endpoint /mcp · Fleet: mcp-central-docs/projects/docker-mcp
+          Backend port {BACKEND_PORT} · MCP endpoint /mcp · Fleet:
+          mcp-central-docs/projects/docker-mcp
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link

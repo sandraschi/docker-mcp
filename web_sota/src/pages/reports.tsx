@@ -167,8 +167,11 @@ export function Reports() {
 
   if (loading && !report) {
     return (
-      <div className="flex items-center justify-center min-h-[320px]">
+      <div className="flex flex-col items-center justify-center gap-3 min-h-[320px]">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+        <p className="text-sm text-slate-400">
+          Measuring images, volumes and networks. With many containers this takes up to 20 seconds.
+        </p>
       </div>
     );
   }

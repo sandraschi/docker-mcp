@@ -120,7 +120,7 @@ export function ToolsHarnessExplainer({ variant = "full" }: { variant?: Variant 
             <li>
               <strong className="text-slate-300">No UI drift</strong> — when we add or change a
               tool, the catalog and forms update automatically. We do not maintain parallel
-              &quot;web versions&quot; of 43 workflows.
+              &quot;web versions&quot; of every tool.
             </li>
             <li>
               <strong className="text-slate-300">Parity with agents</strong> — what you run here is

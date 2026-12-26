@@ -93,7 +93,11 @@ function buildLogParams(params: LogQueryParams): string {
   return q.toString();
 }
 
-export async function getHealth(): Promise<{ status: string; service?: string }> {
+export async function getHealth(): Promise<{
+  status: string;
+  service?: string;
+  version?: string;
+}> {
   const r = await fetch(`${API}/health`);
   if (!r.ok) throw new Error(`Health check failed: ${r.status}`);
   return r.json();

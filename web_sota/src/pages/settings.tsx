@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { API_BASE } from "@/lib/api";
+import { API_BASE, BACKEND_HOST, BACKEND_PORT } from "@/lib/api";
 
 const DEFAULT_ENDPOINTS: Record<string, string> = {
   ollama: "http://127.0.0.1:11434",
@@ -172,7 +172,7 @@ export function Settings() {
     setApiStatus("Testing API…");
     try {
       await getHealth();
-      setApiStatus("Backend reachable on port 10807");
+      setApiStatus(`Backend reachable on port ${BACKEND_PORT}`);
     } catch (err) {
       setApiStatus(err instanceof Error ? err.message : "API test failed");
     }
@@ -439,7 +439,7 @@ export function Settings() {
         </CardHeader>
         <CardContent className="text-sm text-slate-400 space-y-1">
           <p>Docker MCP webapp (SOTA)</p>
-          <p>Frontend: 10806 · Backend: 10807</p>
+          <p>Backend: {BACKEND_HOST}</p>
           <p>Event logs: /logs · Volumes: /volumes · Networks: /networks · Tools: /tools</p>
         </CardContent>
       </Card>

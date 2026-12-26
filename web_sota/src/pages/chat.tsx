@@ -236,6 +236,7 @@ export function Chat() {
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
+      if (!res.ok) throw new Error(`the server answered HTTP ${res.status}: ${await res.text()}`);
       const reader = res.body?.getReader();
       if (!reader) throw new Error("No response body");
       const dec = new TextDecoder();

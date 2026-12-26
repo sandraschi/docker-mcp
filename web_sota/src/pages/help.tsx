@@ -11,8 +11,10 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getHealth } from "@/common/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BACKEND_HOST, BACKEND_PORT } from "@/lib/api";
 
 const TABS = [
   { id: "about", label: "About", icon: Info },
@@ -23,6 +25,12 @@ const TABS = [
 
 export function Help() {
   const [activeTab, setActiveTab] = useState("about");
+  const [version, setVersion] = useState("…");
+  useEffect(() => {
+    getHealth()
+      .then((health) => setVersion(health.version ?? "unknown"))
+      .catch(() => setVersion("backend not reachable"));
+  }, []);
 
   const tabBar = (
     <div className="flex gap-1 border-b border-slate-800 pb-0.5">
@@ -77,10 +85,10 @@ export function Help() {
               </p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
                 {[
-                  { label: "Version", value: "3.5.0", icon: Info },
-                  { label: "Backend", value: "127.0.0.1:10807", icon: Server },
-                  { label: "Frontend", value: "127.0.0.1:10806", icon: Zap },
-                  { label: "MCP endpoint", value: "/mcp (HTTP SSE)", icon: MessageSquare },
+                  { label: "Version", value: version, icon: Info },
+                  { label: "Backend", value: BACKEND_HOST, icon: Server },
+                  { label: "Dev frontend", value: "127.0.0.1:10806", icon: Zap },
+                  { label: "MCP endpoint", value: "/mcp (Streamable HTTP)", icon: MessageSquare },
                 ].map((s) => (
                   <div
                     key={s.label}
@@ -106,8 +114,11 @@ export function Help() {
             </CardHeader>
             <CardContent className="text-sm text-slate-400 space-y-2">
               <p>
-                Web access requires Basic Authentication. Default:{" "}
-                <code className="text-blue-400">sandra / sandra123</code>.
+                The server answers only on this PC (127.0.0.1) and has no login. Do not make it
+                reachable from a network: whoever can reach it can control Docker. API clients of
+                the chat must log in if you set <code className="text-blue-400">MCP_USER</code> and{" "}
+                <code className="text-blue-400">MCP_PASS</code>; the chat page here then stops
+                working.
               </p>
               <p>Docker socket accessed locally only (named pipes on Windows).</p>
               <p>Resource limits recommended for AI workloads: 12GB+ memory, 4+ CPUs.</p>
@@ -147,13 +158,13 @@ export function Help() {
                 {`LLM Agent (Claude/Cursor)
     |
     v
-FastMCP 3.2  ←──  MCP HTTP SSE (:10807/mcp)
+FastMCP 3  <--  MCP Streamable HTTP (:${BACKEND_PORT}/mcp)
     |
     v
 Docker MCP Server (FastAPI + FastMCP)
     ├── Tool Layer (container, image, volume, network tools)
-    ├── REST API (:10807/api/*)
-    ├── AI Bridge (:10807/api/chat -> Ollama/LM Studio)
+    ├── REST API (:${BACKEND_PORT}/api/*)
+    ├── AI Bridge (:${BACKEND_PORT}/api/chat -> Ollama/LM Studio)
     └── Docker SDK (named pipes -> Docker Desktop)
             |
             v
@@ -358,7 +369,7 @@ Docker MCP Server (FastAPI + FastMCP)
             <CardContent className="text-sm text-slate-400 space-y-2 text-xs">
               <p>
                 <strong>"Failed to fetch" in dashboard:</strong> Check Docker is running and the
-                backend port 10807 is not blocked. Click Recover Docker on Overview.
+                backend port {BACKEND_PORT} is not blocked. Click Recover Docker on Overview.
               </p>
               <p>
                 <strong>"Docker daemon not available":</strong> Docker Desktop may be hung. Use
@@ -495,7 +506,7 @@ Docker MCP Server (FastAPI + FastMCP)
             <CardContent className="text-sm text-slate-400">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[
-                  { port: "10807", service: "Backend (FastAPI + MCP HTTP)", proto: "HTTP" },
+                  { port: BACKEND_PORT, service: "Backend (FastAPI + MCP HTTP)", proto: "HTTP" },
                   { port: "10806", service: "Frontend (Vite dev)", proto: "HTTP" },
                   { port: "11434", service: "Ollama (local LLM)", proto: "HTTP" },
                   { port: "1234", service: "LM Studio (local LLM)", proto: "HTTP" },

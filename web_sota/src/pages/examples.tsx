@@ -225,7 +225,7 @@ function RunExamples({ dryRun }: { dryRun: boolean }) {
   const verdict = result ? outcome(result) : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
       <Card className="border-slate-800 bg-slate-950/50">
         <CardHeader className="space-y-3">
           <CardTitle className="text-white">Scripts</CardTitle>
@@ -285,7 +285,9 @@ function RunExamples({ dryRun }: { dryRun: boolean }) {
             </button>
           </div>
           {current?.description && (
-            <p className="whitespace-pre-line text-sm text-slate-400">{current.description}</p>
+            <p className="whitespace-pre-line break-words text-sm text-slate-400">
+              {current.description}
+            </p>
           )}
         </CardHeader>
         <CardContent className="space-y-4">
