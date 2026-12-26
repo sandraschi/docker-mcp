@@ -1,6 +1,6 @@
 # DockerMCP - Product Requirements Document (PRD)
 
-**Version**: 3.5.0
+**Version**: 3.6.0
 **Status**: Active
 
 ## 1. Overview

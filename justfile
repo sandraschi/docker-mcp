@@ -3,8 +3,8 @@ set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 import 'scripts/just/fleet.just'
 
 name := "docker-mcp"
-desc := "FastMCP 3.5 server for Docker operations"
-ver := "3.5.0"
+desc := "MCP server for Docker operations"
+ver := "3.6.0"
 REPO := justfile_directory()
 
 # Open the interactive recipe dashboard in the browser

@@ -1,12 +1,11 @@
 {
   "manifest_version": "0.2",
   "name": "docker-mcp",
-  "version": "3.5.0",
-  "description": "FastMCP 3.5 Docker control plane — containers, Desktop health, sampling, prefab UI, agentic workflows, compose config, image compare",
-  "long_description": "FastMCP 3.4 MCP server for Docker containers, images, networks, volumes, compose, Docker Desktop recovery, SEP-1577 agentic workflows, prefab cards, and a React web dashboard (10806/10807).",
+  "version": "3.6.0",
+  "description": "Docker control plane: containers, Desktop health, sampling, prefab UI, agentic workflows, compose config, image compare",
+  "long_description": "MCP server for Docker containers, images, networks, volumes, compose, Docker Desktop recovery, SEP-1577 agentic workflows, prefab cards, and a React web dashboard (10806/10807).",
   "author": {
-    "name": "Sandra Schimanovich",
-    "email": "sandra@sandraschi.dev",
+    "name": "Sandra Schipal",
     "url": "https://github.com/sandraschi"
   },
   "license": "MIT",
@@ -37,12 +36,12 @@
   "prompts": [
     {
       "name": "system",
-      "description": "System prompt — Docker MCP capabilities and safety",
+      "description": "System prompt: Docker MCP capabilities and safety",
       "text": "assets/prompts/system.md"
     },
     {
       "name": "user",
-      "description": "User guide — workflows and troubleshooting",
+      "description": "User guide: workflows and troubleshooting",
       "text": "assets/prompts/user.md"
     },
     {

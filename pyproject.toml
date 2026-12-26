@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schip-mcp-docker"
-version = "3.5.0"
-description = "FastMCP 3.5 server for comprehensive Docker operations"
+version = "3.6.0"
+description = "MCP server for Docker: containers, images, volumes, networks, Compose, backups, Docker Desktop"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -44,9 +44,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/sandraschi/dockermcp"
-Documentation = "https://github.com/sandraschi/dockermcp#readme"
-Repository = "https://github.com/sandraschi/dockermcp"
+Homepage = "https://github.com/sandraschi/docker-mcp"
+Documentation = "https://github.com/sandraschi/docker-mcp#readme"
+Repository = "https://github.com/sandraschi/docker-mcp"
 
 [project.scripts]
 docker-mcp = "dockermcp.server:main"
