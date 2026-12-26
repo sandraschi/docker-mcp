@@ -1,4 +1,9 @@
 ; Fleet Tauri: kill UI + backend before install/uninstall (backend locks resources/*.exe).
+; Client registration: mcp-clients.nsh (vendored fleet canonical) registers the
+; stdio backend in detected AI tools when the user agrees. /NOMCP skips it.
+!define MCP_REG_NAME "docker-mcp"
+!define MCP_REG_EXE "docker-mcp-backend.exe"
+!include "${__FILEDIR__}\mcp-clients.nsh"
 !macro KillFleetSidecars
   DetailPrint "Stopping fleet processes..."
   ExecWait 'taskkill /F /IM docker-mcp-backend.exe /T' $0
@@ -21,6 +26,11 @@
   !insertmacro KillFleetSidecars
 !macroend
 
+!macro NSIS_HOOK_POSTINSTALL
+  !insertmacro McpClientsRegister
+!macroend
+
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro KillFleetSidecars
+  !insertmacro McpClientsUnregister
 !macroend

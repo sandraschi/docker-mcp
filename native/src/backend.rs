@@ -1,6 +1,6 @@
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::str::FromStr;
@@ -22,6 +22,8 @@ const BACKEND_TAG: &str = "docker-mcp-backend-x86_64-pc-windows-msvc.exe";
 const ENV_PORT: &str = "MCP_PORT";
 const ENV_HOST: &str = "MCP_HOST";
 const ENV_TAURI: &str = "DOCKER_TAURI";
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn dev_backend_path() -> Option<PathBuf> {
     if !cfg!(debug_assertions) { return None; }
@@ -69,92 +71,45 @@ pub fn materialize_backend(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(clean)
 }
 
-/// Multi-layer kill, then poll until the port is actually free.
-/// Runs inside the native process itself, so every native-image kill excludes our own PID.
-fn free_port(port: u16) -> bool {
-    #[cfg(windows)]
-    {
-        let self_pid = std::process::id();
-        let img_kill = format!(
-            "Stop-Process -Name 'docker-mcp-backend' -Force -ErrorAction SilentlyContinue; \
-             Get-Process -Name 'docker-mcp-native' -ErrorAction SilentlyContinue \
-             | Where-Object {{ $_.Id -ne {self_pid} }} | Stop-Process -Force -ErrorAction SilentlyContinue; \
-             taskkill /F /IM docker-mcp-backend.exe /T 2>$null"
-        );
-        let port_kill = format!(
-            "Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue \
-            | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T 2>$null }}"
-        );
-        for script in [&img_kill, &port_kill] {
-            let _ = Command::new("powershell.exe")
-                .args(["-NoProfile", "-Command", script])
-                .stdout(Stdio::null()).stderr(Stdio::null())
-                .status();
-        }
+#[cfg(windows)]
+fn taskkill(args: &[&str]) {
+    use std::os::windows::process::CommandExt;
+    let _ = Command::new("taskkill.exe")
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
 
-        let poll_script = format!(
-            "if (Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue) {{ 1 }} else {{ 0 }}"
-        );
-        for i in 0..240 {
-            let occupied = Command::new("powershell.exe")
-                .args(["-NoProfile", "-Command", &poll_script])
-                .stdout(Stdio::piped()).stderr(Stdio::null())
-                .output()
-                .ok()
-                .and_then(|o| String::from_utf8(o.stdout).ok())
-                .and_then(|s| s.trim().parse::<u32>().ok())
-                .unwrap_or(1);
-            if occupied == 0 {
-                return true;
-            }
-            if i == 5 {
-                for script in [&img_kill, &port_kill] {
-                    let _ = Command::new("powershell.exe")
-                        .args(["-NoProfile", "-Command", script])
-                        .stdout(Stdio::null()).stderr(Stdio::null())
-                        .status();
-                }
-            }
-            if i == 15 {
-                // Still held (likely an elevated orphan): one UAC-elevated kill.
-                let elevated = format!(
-                    "Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList \
-                     '-NoProfile -Command \"Stop-Process -Name docker-mcp-backend -Force -ErrorAction SilentlyContinue; \
-                     taskkill /F /IM docker-mcp-backend.exe /T 2>$null; \
-                     Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | \
-                     ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T 2>$null }}\"'"
-                );
-                let _ = Command::new("powershell.exe")
-                    .args(["-NoProfile", "-Command", &elevated])
-                    .stdout(Stdio::null()).stderr(Stdio::null())
-                    .status();
-            }
-            thread::sleep(Duration::from_secs(1));
+/// Wait until the port can be bound; if it is taken, kill a leftover backend of this app.
+///
+/// Image-name only: never kill whoever owns the port (TAURI_PRODUCTION_PITFALLS.md section 15)
+/// and never this app's own exe (section 16 #8). Only when the port is taken, because the same
+/// exe can be another MCP client's stdio server ("Register in AI tools" in the installer).
+fn free_port(port: u16) -> bool {
+    for attempt in 0..240 {
+        // The same bind the backend is about to do.
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return true;
         }
-        false
+        if attempt == 0 {
+            #[cfg(windows)]
+            taskkill(&["/F", "/T", "/IM", BACKEND_NAME]);
+        }
+        thread::sleep(Duration::from_millis(500));
     }
-    #[cfg(not(windows))]
-    {
-        let _ = port;
-        true
-    }
+    false
 }
 
 /// Stops the backend with its whole process tree: the PyInstaller onefile exe is only a
 /// launcher, and killing it alone leaves the real server running (BUG-136).
 pub fn stop_managed_child(state: &BackendProcess) {
     if let Some(mut child) = state.0.lock().unwrap().take() {
+        // Before kill(): once the launcher is gone, /T cannot find the server through it.
         #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            // Before kill(): once the launcher is gone, /T cannot find the server through it.
-            let _ = Command::new("taskkill")
-                .args(["/F", "/T", "/PID", &child.id().to_string()])
-                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-        }
+        taskkill(&["/F", "/T", "/PID", &child.id().to_string()]);
         let _ = child.kill();
         let _ = child.wait();
     }
@@ -163,26 +118,32 @@ pub fn stop_managed_child(state: &BackendProcess) {
 pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, String> {
     stop_managed_child(state);
     if !free_port(BACKEND_PORT) {
-        let msg = format!("Could not free port {BACKEND_PORT} after 240s");
+        let msg = format!("port {BACKEND_PORT} is held by another program");
         log_line(&app, &msg);
         return Err(msg);
     }
 
     let backend_path = materialize_backend(&app)?;
+    // A start folder the user can write to: files with relative names must not land in the install folder.
+    let data_dir = app.path().app_data_dir().map_err(|e| format!("no app data folder: {e}"))?;
+    fs::create_dir_all(&data_dir).map_err(|e| format!("cannot create {}: {e}", data_dir.display()))?;
     log_line(&app, &format!("spawning {} on port {}", backend_path.display(), BACKEND_PORT));
 
     let mut command = Command::new(&backend_path);
     command
+        .current_dir(&data_dir)
         .env(ENV_PORT, BACKEND_PORT.to_string())
         .env(ENV_HOST, "127.0.0.1")
         .env(ENV_TAURI, "1")
+        // A user-wide MCP_TRANSPORT=stdio would start the backend without its web server.
+        .env("MCP_TRANSPORT", "http")
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
 

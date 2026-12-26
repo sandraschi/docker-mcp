@@ -1,4 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
+from glob import glob
+
 from PyInstaller.utils.hooks import copy_metadata
 
 datas = [
@@ -8,7 +10,8 @@ datas = [
     ("web_sota/dist", "web_sota/dist"),
     ("skills", "skills"),
 ]
-for pkg in ("fastmcp", "fastapi", "uvicorn", "pydantic", "starlette", "prefab_ui", "httpx"):
+datas += [(script, "examples") for script in glob("examples/*.py")]
+for pkg in ("fastmcp", "fastapi", "uvicorn", "pydantic", "starlette", "prefab_ui", "httpx", "opentelemetry-api"):
     try:
         datas += copy_metadata(pkg)
     except Exception:

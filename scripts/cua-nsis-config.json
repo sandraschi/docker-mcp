@@ -1,17 +1,31 @@
 {
-    "product_name": "Docker MCP",
-    "install_dir": "%LOCALAPPDATA%\\Docker MCP",
-    "operator_exe": "docker-mcp-native.exe",
-    "backend_process_names": ["docker-mcp-native", "docker-mcp-native-backend"],
-    "backend_port": 11292,
-    "health_path": "/api/health",
-    "diagnostics_path": "/api/v1/diagnostics",
-    "feature_smoke_path": "/api/v1/diagnostics",
-    "window_title_re": "Docker MCP",
-    "nsis_glob": "native/target/release/bundle/nsis/Docker MCP_*_x64-setup.exe",
-    "uninstall_registry_filter": "*Docker MCP*",
-    "sidebar_click_x": 120,
-    "sidebar_first_y": 130,
-    "sidebar_step_y": 45,
-    "nav_routes": [["Overview", "Docker Dashboard"], ["Containers", "Containers"], ["Images", "Images"], ["Tools", "Tools"]]
+  "backend_port": 11292,
+  "product_name": "Docker MCP",
+  "health_path": "/api/health",
+  "diagnostics_path": "/api/v1/diagnostics",
+  "feature_smoke_path": "/api/volumes",
+  "window_title_re": "Docker MCP",
+  "bridge_ok_text": "Online",
+  "install_dir": "%LOCALAPPDATA%\\Docker MCP",
+  "operator_exe": "docker-mcp-native.exe",
+  "backend_process_names": [
+    "docker-mcp-native",
+    "docker-mcp-backend"
+  ],
+  "nsis_glob": "native/target/release/bundle/nsis/Docker MCP_*_x64-setup.exe",
+  "uninstall_registry_filter": "*Docker MCP*",
+  "nav_must_include": [
+    "Containers",
+    "Images",
+    "Volumes",
+    "Networks",
+    "Compose",
+    "Reports",
+    "AI Chat",
+    "MCP Tools",
+    "Event logs",
+    "Settings",
+    "Help"
+  ],
+  "env_vars": {}
 }

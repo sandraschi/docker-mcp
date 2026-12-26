@@ -15,7 +15,8 @@ foreach ($dir in $frontendDirs) {
     if (Test-Path "$frontend\package.json") {
         Write-Host "-> [1/4] Building frontend ($dir)..." -ForegroundColor Yellow
         Push-Location $frontend
-        npm install --silent 2>$null
+        npm ci --silent 2>$null
+        if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
 
         Write-Host "  tsc --noEmit..." -ForegroundColor Gray
         $tscOut = npx tsc --noEmit 2>&1
@@ -59,7 +60,6 @@ if (Test-Path $specFile) {
     # env, which has none of the project deps and freezes a binary that crashes on import.
     $pyiExe = "$Root\.venv\Scripts\pyinstaller.exe"
     if (-not (Test-Path $pyiExe)) { throw "pyinstaller missing from project venv - run: uv add --dev pyinstaller pefile altgraph" }
-    Get-Process -Name "docker-mcp-backend" -ErrorAction SilentlyContinue | Stop-Process -Force
     Remove-Item "$Root\dist\${RepoName}-backend.exe" -Force -ErrorAction SilentlyContinue
     & $pyiExe "$specFile" --clean --noconfirm
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
@@ -90,15 +90,27 @@ if (Test-Path $envExample) {
 }
 
 Write-Host "  Smoke-testing frozen binary..." -ForegroundColor Yellow
-$testPort = 11999
+# A free port: with a fixed one, another repo's build answered in our place.
+$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$listener.Start(); $testPort = $listener.LocalEndpoint.Port; $listener.Stop()
 $oldPort = $env:MCP_PORT; $oldHost = $env:MCP_HOST
 $env:MCP_PORT = "$testPort"; $env:MCP_HOST = "127.0.0.1"
 $testProc = Start-Process -FilePath $src -NoNewWindow -PassThru -RedirectStandardError "$Root\dist\pyi-crash.log"
-Start-Sleep -Seconds 15
+$healthy = $false
+for ($i = 0; $i -lt 40 -and -not $testProc.HasExited; $i++) {
+    Start-Sleep -Seconds 3
+    try {
+        if ((Invoke-WebRequest "http://127.0.0.1:$testPort/api/health" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { $healthy = $true; break }
+    } catch { }
+}
 $env:MCP_PORT = $oldPort; $env:MCP_HOST = $oldHost
 if ($testProc.HasExited) {
     $crash = Get-Content "$Root\dist\pyi-crash.log" -Raw
     throw "Frozen binary crashed on launch (exit $($testProc.ExitCode)):`n$crash"
+}
+if (-not $healthy) {
+    taskkill.exe /F /T /PID $testProc.Id | Out-Null
+    throw "Frozen binary runs but /api/health does not answer on port $testPort after 120s"
 }
 # Real endpoints, not just "process is alive": /health proves uvicorn is serving, the
 # diagnostics route proves the tool/app modules imported inside the frozen binary.
@@ -108,11 +120,11 @@ foreach ($route in @("/api/health", "/api/v1/diagnostics")) {
         if ($resp.StatusCode -ne 200) { throw "HTTP $($resp.StatusCode)" }
         Write-Host "  GET $route -> 200" -ForegroundColor Green
     } catch {
-        $testProc.Kill()
+        taskkill.exe /F /T /PID $testProc.Id | Out-Null
         throw "Frozen binary smoke test: GET $route failed: $($_.Exception.Message)"
     }
 }
-$testProc.Kill(); $testProc.Dispose()
+taskkill.exe /F /T /PID $testProc.Id | Out-Null; $testProc.Dispose()  # a onefile exe is two processes
 Remove-Item "$Root\dist\pyi-crash.log" -Force -ErrorAction SilentlyContinue
 Write-Host "  Frozen binary HTTP smoke test PASSED" -ForegroundColor Green
 
@@ -120,12 +132,22 @@ Write-Host "  Frozen binary HTTP smoke test PASSED" -ForegroundColor Green
 # (`docker-mcp-backend.exe --stdio`). Real MCP handshake; fails if anything but JSON-RPC hits stdout.
 Write-Host "  Smoke-testing frozen binary over stdio (--stdio)..." -ForegroundColor Yellow
 $pyExe = "$Root\.venv\Scripts\python.exe"
+$oldProxy = $env:DOCKER_MCP_NO_PROXY; $env:DOCKER_MCP_NO_PROXY = "1"  # test this exe, not a running app
 & $pyExe "$Root\scripts\smoke_stdio.py" $src --stdio
-if ($LASTEXITCODE -ne 0) { throw "Frozen binary stdio MCP handshake failed (see output above)" }
+$stdioExit = $LASTEXITCODE; $env:DOCKER_MCP_NO_PROXY = $oldProxy
+if ($stdioExit -ne 0) { throw "Frozen binary stdio MCP handshake failed (see output above)" }
 Write-Host "  Frozen binary stdio smoke test PASSED" -ForegroundColor Green
 
 Copy-Item $src "$ResourceDir\${RepoName}-backend.exe" -Force
 Copy-Item $src "$DevDir\${RepoName}-backend-$Triple.exe" -Force
+
+# Installer helpers: the script that registers the server in AI apps, and the template with the
+# page that asks first. Without the template the installer registers without asking.
+Copy-Item "$Root\scripts\install-mcp-clients.ps1" "$ResourceDir\install-mcp-clients.ps1" -Force
+Push-Location $PSScriptRoot
+$cliVersion = ((npx @tauri-apps/cli --version) -split ' ')[-1]  # the CLI that builds; its template must match
+Pop-Location
+& "$(Split-Path -Parent $Root)\mcp-central-docs\scripts\patch-nsis-template.ps1" -OutFile "$PSScriptRoot\windows\installer.nsi" -CliVersion $cliVersion
 
 # Step 4: Single NSIS installer
 Write-Host "-> [4/4] Tauri NSIS bundle..." -ForegroundColor Yellow
@@ -139,9 +161,10 @@ Pop-Location
 $distDir = Join-Path $Root "dist"
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 $nsisDir = "$PSScriptRoot\target\release\bundle\nsis"
-if (Test-Path $nsisDir) { Copy-Item "$nsisDir\*-setup.exe" "$distDir\" -Force }
+$version = (Get-Content "$PSScriptRoot\tauri.conf.json" -Raw | ConvertFrom-Json).version
+Copy-Item "$nsisDir\*_${version}_x64-setup.exe" "$distDir\${RepoName}-${version}-setup.exe" -Force
 $strayExe = "$PSScriptRoot\target\release\docker-mcp-backend.exe"
 if (Test-Path $strayExe) { Remove-Item $strayExe -Force; Write-Host "  Cleaned stray: $strayExe" -ForegroundColor DarkGray }
 
 Write-Host "=== Build complete ===" -ForegroundColor Green
-Write-Host "Ship: $nsisDir\*.exe"
+Write-Host "Ship: $distDir\${RepoName}-${version}-setup.exe"
