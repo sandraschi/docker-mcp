@@ -9,27 +9,44 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from dockermcp.annotations import DESTRUCTIVE
 from dockermcp.mcp_instance import mcp
 
+WIPE_PHRASE = "delete all docker data"
 
-@mcp.tool()
-async def docker_desktop_update(full_wipe: bool = False) -> dict[str, Any]:
+
+@mcp.tool(annotations=DESTRUCTIVE)
+async def docker_desktop_update(full_wipe: bool = False, confirm_data_loss: str = "") -> dict[str, Any]:
     """
-    Fix Docker Desktop update elevation errors and manage system resets.
+    Fix Docker Desktop update elevation errors. Stops and restarts Docker Desktop.
 
     Procedure:
-    1. Stop Docker Desktop gracefully
+    1. Stop Docker Desktop (all running containers stop)
     2. Clear update temp folder (fixes elevation error)
-    3. Optionally wipe Docker app data (full_wipe=True)
-    4. Restart Docker Desktop
-    5. Prompt user to check for updates in Settings
+    3. Restart Docker Desktop
+    4. Prompt user to check for updates in Settings
+
+    full_wipe=True is NOT a repair step. It permanently deletes every container, image and
+    volume, including databases. It runs only after the user has agreed to exactly that, with
+    confirm_data_loss set to the phrase that the refusal message names.
 
     Args:
-        full_wipe: If True, also clear Docker app data for complete reset
+        full_wipe: Also delete all Docker data
+        confirm_data_loss: Confirmation phrase for full_wipe
 
     Returns:
         Dictionary with update procedure status
     """
+    if full_wipe and confirm_data_loss != WIPE_PHRASE:
+        return {
+            "status": "error",
+            "message": (
+                "Nothing was changed. full_wipe permanently deletes ALL containers, images and volumes, "
+                "including databases, and cannot be undone. Ask the user first. Only if they agree to lose "
+                f"all Docker data, call this again with confirm_data_loss='{WIPE_PHRASE}'."
+            ),
+            "data": {"would_delete": [str(path) for path in _docker_data_paths()]},
+        }
 
     result = {
         "timestamp": datetime.now().isoformat(),
@@ -78,6 +95,14 @@ async def docker_desktop_update(full_wipe: bool = False) -> dict[str, Any]:
     }
 
 
+def _docker_data_paths() -> list[Path]:
+    """Docker Desktop's folders. The Local one holds the virtual disk with all containers and volumes."""
+    return [
+        Path.home() / "AppData" / "Roaming" / "Docker",
+        Path.home() / "AppData" / "Local" / "Docker",
+    ]
+
+
 async def _stop_docker_desktop() -> dict:
     """Stop Docker Desktop gracefully."""
     try:
@@ -123,12 +148,7 @@ async def _wipe_docker_data() -> dict:
     wiped = []
     failed = []
 
-    paths = [
-        Path.home() / "AppData" / "Roaming" / "Docker",
-        Path.home() / "AppData" / "Local" / "Docker",
-    ]
-
-    for path in paths:
+    for path in _docker_data_paths():
         try:
             if path.exists():
                 import shutil

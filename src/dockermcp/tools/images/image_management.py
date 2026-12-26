@@ -23,6 +23,7 @@ from docker.errors import (
 )
 from pydantic import BaseModel, ConfigDict, Field
 
+from dockermcp.annotations import DESTRUCTIVE, READ_ONLY, WRITE
 from dockermcp.docker_context import check_docker_available, docker_client
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
@@ -157,7 +158,7 @@ class ImagePruneResult(BaseModel):
     space_reclaimed: int = Field(default=0, description="Disk space reclaimed in bytes")
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def list_images(
     name: str | None = Field(default=None, description="Filter by image name or name:tag"),
@@ -289,7 +290,7 @@ async def list_images(
         return {"status": "error", "error": error_msg}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def get_image_history(image_id: str) -> dict[str, Any]:
     """
@@ -377,7 +378,7 @@ async def get_image_history(image_id: str) -> dict[str, Any]:
         return {"status": "error", "error": error_msg}
 
 
-@mcp.tool
+@mcp.tool(annotations=WRITE)
 @check_docker_available
 async def tag_image(
     image_id: str = Field(..., description="Source image ID or name (optionally with tag)"),
@@ -457,7 +458,7 @@ async def tag_image(
         return {"status": "error", "error": error_msg}
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def search_images(
     term: str = Field(..., description="Search term"),
@@ -506,7 +507,13 @@ async def search_images(
         limit = max(1, min(100, limit))  # Ensure limit is between 1 and 100
 
         # Search for images
-        results = client.images.search(term=term, limit=limit, filters=filters)
+        results = client.images.search(term, limit=limit)
+        # The Docker SDK cannot pass filters to the registry, so apply the documented ones here.
+        if "is-official" in filters:
+            wanted = str(filters["is-official"]).lower() == "true"
+            results = [item for item in results if bool(item.get("is_official")) is wanted]
+        if "stars" in filters:
+            results = [item for item in results if item.get("star_count", 0) >= int(filters["stars"])]
 
         # Process results
         result_list = []
@@ -541,7 +548,7 @@ async def search_images(
         return {"status": "error", "error": error_msg, "term": term}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def image_compare(
     image_a: str = Field(..., description="First image ID or name:tag"),
@@ -568,21 +575,19 @@ async def image_compare(
         b_attrs = img_b.attrs
 
         def _layers(attrs: dict) -> list[str]:
-            return [
-                layer.get("createdBy", layer.get("CreatedBy", ""))
-                for layer in attrs.get("RootFS", {}).get("Layers", attrs.get("rootfs", {}).get("diff_ids", []))
-            ]
+            # Layers are digest strings, e.g. "sha256:..."
+            return list((attrs.get("RootFS") or {}).get("Layers") or [])
 
         def _env_map(attrs: dict) -> dict[str, str]:
             env = {}
-            for e in (attrs.get("Config", {}) if "Config" in attrs else attrs.get("config", {})).get("Env", []):
+            for e in _config_get(attrs, "Env") or []:
                 if "=" in e:
                     k, v = e.split("=", 1)
                     env[k] = v
             return env
 
         def _config_get(attrs: dict, key: str):
-            return (attrs.get("Config", {}) if "Config" in attrs else attrs.get("config", {})).get(key)
+            return (attrs.get("Config") or {}).get(key)
 
         a_layers = _layers(a_attrs)
         b_layers = _layers(b_attrs)
@@ -630,11 +635,13 @@ async def image_compare(
         return {"success": False, "error": str(e)}
 
 
-@mcp.tool
+@mcp.tool(annotations=DESTRUCTIVE)
 @check_docker_available
 async def prune_images(
-    filters: dict[str, str] = Field(
-        default_factory=dict, description="Filters to process on the prune (e.g., {'dangling': ['true']}"
+    filters: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Filters for the prune, e.g. {'until': '24h'}. {'dangling': false} removes every image "
+        "that no container uses, not only untagged ones.",
     ),
     dry_run: bool = Field(default=False, description="If true, only show what would be deleted"),
 ) -> dict[str, Any]:
@@ -670,7 +677,15 @@ async def prune_images(
         if dry_run:
             # For dry run, we'll just list the images that would be removed
             client = docker_client
-            dangling_images = client.images.list(filters={"dangling": True})
+            unknown = sorted(set(filters) - {"dangling"})
+            if unknown:
+                return {"status": "error", "error": f"A dry run cannot preview these filters: {', '.join(unknown)}"}
+            only_dangling = str(filters.get("dangling", True)).lower().strip("[]'") != "false"
+            if only_dangling:
+                dangling_images = client.images.list(filters={"dangling": True})
+            else:
+                in_use = {c.attrs.get("ImageID") for c in client.containers.list(all=True, sparse=True)}
+                dangling_images = [img for img in client.images.list() if img.id not in in_use]
 
             # Calculate total size
             total_size = sum(img.attrs["Size"] for img in dangling_images)
@@ -691,7 +706,7 @@ async def prune_images(
         result = client.images.prune(filters=filters)
 
         # Process the result
-        images_deleted = result.get("ImagesDeleted", [])
+        images_deleted = result.get("ImagesDeleted") or []
         space_reclaimed = result.get("SpaceReclaimed", 0)
 
         return {

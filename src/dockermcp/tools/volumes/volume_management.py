@@ -19,6 +19,7 @@ from docker.errors import APIError, DockerException, NotFound
 from pydantic import BaseModel, Field
 
 from dockermcp import check_docker_available, docker_client
+from dockermcp.annotations import DESTRUCTIVE, READ_ONLY, WRITE
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
 
@@ -58,7 +59,7 @@ class VolumeInspectResult(BaseModel):
     usage_data: dict[str, Any] | None = Field(None, description="Usage statistics about the volume")
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def list_volumes(
     names: Annotated[list[str], Field(default_factory=list, description="Filter by volume names")],
@@ -182,7 +183,7 @@ async def list_volumes(
         return {"status": "error", "error": error_msg}
 
 
-@mcp.tool()
+@mcp.tool(annotations=WRITE)
 @check_docker_available
 async def create_volume(
     driver_opts: Annotated[
@@ -270,7 +271,7 @@ async def create_volume(
         return {"status": "error", "error": error_msg, "name": name}
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def inspect_volume(
     name: Annotated[str, Field(description="Name of the volume")],
@@ -371,7 +372,7 @@ async def inspect_volume(
         return {"status": "error", "error": error_msg, "name": name}
 
 
-@mcp.tool()
+@mcp.tool(annotations=DESTRUCTIVE)
 @check_docker_available
 async def remove_volume(
     name: Annotated[str, Field(..., description="Name of the volume to remove")],
@@ -429,13 +430,15 @@ async def remove_volume(
         return {"status": "error", "error": error_msg, "name": name}
 
 
-@mcp.tool()
+@mcp.tool(annotations=DESTRUCTIVE)
 @check_docker_available
 async def prune_volumes(
     filters: Annotated[
-        dict[str, str],
+        dict[str, Any],
         Field(
-            default_factory=dict, description="Filters to process on the prune (e.g., {'label': ['maintainer=admin']})"
+            default_factory=dict,
+            description="Filters for the prune, e.g. {'label': ['maintainer=admin']}. "
+            "{'all': 'true'} also deletes unused named volumes.",
         ),
     ],
     dry_run: Annotated[bool, Field(False, description="If true, only show what would be deleted")] = False,
@@ -443,8 +446,8 @@ async def prune_volumes(
     """
     Remove unused Docker volumes.
 
-    This function removes all unused volumes, or volumes matching the
-    specified filters.
+    Docker removes only anonymous volumes that no container uses. With filters={"all": "true"}
+    it also deletes unused named volumes, and all data in them.
 
     Args:
         filters: Filters to process on the prune
@@ -458,10 +461,7 @@ async def prune_volumes(
         {
             "status": "success",
             "volumes_deleted": [
-                {
-                    "deleted": "volume1",
-                    "size": 1024
-                },
+                {"deleted": "volume1"},
                 ...
             ],
             "space_reclaimed": 1048576,
@@ -473,39 +473,28 @@ async def prune_volumes(
             # For dry run, we'll just list the volumes that would be removed
             client = docker_client
 
-            # Get all volumes
-            volumes = client.volumes.list(filters=filters)
+            # Docker prunes only anonymous volumes unless the "all" filter is set.
+            include_named = str(filters.get("all", "false")).lower().strip("[]'") in ("true", "1")
+            label_filters = {key: value for key, value in filters.items() if key != "all"}
+            unknown = sorted(set(label_filters) - {"label"})
+            if unknown:
+                return {"status": "error", "error": f"A dry run cannot preview these filters: {', '.join(unknown)}"}
+            matching = {vol.name for vol in client.volumes.list(filters={**label_filters, "dangling": True})}
 
-            # Filter for unused volumes
+            # Only the disk usage report knows how large a volume is and whether something uses it.
             unused_volumes = []
-            for vol in volumes:
-                try:
-                    # A volume is considered unused if it has no containers
-                    if not vol.attrs.get("UsageData", {}).get("RefCount", 0) > 0:
-                        unused_volumes.append(vol)
-                except Exception as e:
-                    logger.warning(f"Error checking volume {vol.name}: {e!s}")
-
-            # Calculate total size
             total_size = 0
-            for vol in unused_volumes:
-                try:
-                    mountpoint = vol.attrs.get("Mountpoint")
-                    if mountpoint and os.path.exists(mountpoint):
-                        for dirpath, _dirnames, filenames in os.walk(mountpoint):
-                            for f in filenames:
-                                fp = os.path.join(dirpath, f)
-                                try:
-                                    total_size += os.path.getsize(fp)
-                                except OSError:
-                                    continue
-                except Exception as e:
-                    logger.warning(f"Error calculating size for volume {vol.name}: {e!s}")
+            for vol in client.df().get("Volumes") or []:
+                usage = vol.get("UsageData") or {}
+                anonymous = "com.docker.volume.anonymous" in (vol.get("Labels") or {})
+                if vol["Name"] in matching and usage.get("RefCount", 0) == 0 and (include_named or anonymous):
+                    unused_volumes.append(vol["Name"])
+                    total_size += max(usage.get("Size", 0), 0)
 
             return {
                 "status": "success",
                 "dry_run": True,
-                "volumes_that_would_be_deleted": [v.name for v in unused_volumes],
+                "volumes_that_would_be_deleted": unused_volumes,
                 "space_that_would_be_reclaimed": total_size,
                 "count": len(unused_volumes),
                 "message": f"Would remove {len(unused_volumes)} volumes ({total_size / 1024 / 1024:.1f} MB)",
@@ -518,18 +507,9 @@ async def prune_volumes(
         result = client.volumes.prune(filters=filters)
 
         # Process the result
-        volumes_deleted = result.get("VolumesDeleted", [])
+        volumes_deleted = result.get("VolumesDeleted") or []
         space_reclaimed = result.get("SpaceReclaimed", 0)
-
-        # Convert to a more detailed format
-        deleted_details = []
-        for vol_name in volumes_deleted:
-            try:
-                vol = client.volumes.get(vol_name)
-                deleted_details.append({"deleted": vol_name, "size": vol.attrs.get("UsageData", {}).get("Size", 0)})
-            except Exception as e:
-                logger.warning(f"Error getting details for deleted volume {vol_name}: {e!s}")
-                deleted_details.append({"deleted": vol_name})
+        deleted_details = [{"deleted": vol_name} for vol_name in volumes_deleted]
 
         return {
             "status": "success",

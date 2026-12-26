@@ -10,13 +10,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from dockermcp.annotations import DESTRUCTIVE
 from dockermcp.mcp_instance import mcp
 
+RESTART_TIMEOUT = 180
 
-@mcp.tool()
+
+@mcp.tool(annotations=DESTRUCTIVE)
 async def docker_daemon_recover() -> dict[str, Any]:
     """
-    Automatically recover from hanging Docker daemon.
+    Recover a hanging Docker daemon by force. All running containers stop.
 
     Recovery procedure:
     1. Kill hung Docker processes (Docker Desktop, backend, vpnkit)
@@ -57,11 +60,12 @@ async def docker_daemon_recover() -> dict[str, Any]:
             result["recommendations"].append("Daemon recovered successfully!")
         else:
             result["recommendations"].append(
-                "Daemon still not responsive after restart. Try: docker_desktop_update with full_wipe=True"
+                "Daemon still not responsive after restart. Give it a few minutes, then restart Windows. "
+                "Your containers and volumes are still on disk; do not reset Docker to fix this."
             )
     else:
         result["recommendations"].append(
-            "Failed to restart Docker. Check if it's installed at: C:/Program Files/Docker/Docker/Docker.exe"
+            "Failed to restart Docker. Check if it's installed at: C:/Program Files/Docker/Docker/Docker Desktop.exe"
         )
 
     output = _format_recovery_report(result)
@@ -73,13 +77,12 @@ async def docker_daemon_recover() -> dict[str, Any]:
     }
 
 
-@mcp.tool()
+@mcp.tool(annotations=DESTRUCTIVE)
 async def docker_daemon_restart() -> dict[str, Any]:
     """
-    Gracefully restart Docker Desktop daemon.
+    Gracefully restart Docker Desktop with `docker desktop restart`. All running containers stop.
 
-    Simple restart without killing hung processes.
-    Use docker_daemon_recover if daemon is hanging.
+    Needs Docker Desktop 4.37 or newer. Use docker_daemon_recover if the daemon is hanging.
 
     Returns:
         ToolResult with restart status
@@ -91,26 +94,23 @@ async def docker_daemon_restart() -> dict[str, Any]:
         "responsive_after": False,
     }
 
-    docker_path = Path("C:/Program Files/Docker/Docker/Docker.exe")
-    if not docker_path.exists():
-        return {
-            "status": "error",
-            "message": "Docker Desktop not found at expected location",
-            "data": result,
-        }
-
     try:
-        # Start Docker Desktop
-        await asyncio.create_subprocess_exec(
-            str(docker_path),
+        restart = await asyncio.create_subprocess_exec(
+            "docker",
+            "desktop",
+            "restart",
+            "--timeout",
+            str(RESTART_TIMEOUT),
             stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
         )
+        _stdout, stderr = await restart.communicate()
+        if restart.returncode != 0:
+            detail = stderr.decode("utf-8", errors="replace").strip() or f"exit code {restart.returncode}"
+            result["restart_status"] = "failed"
+            result["error"] = detail
+            return {"status": "error", "message": f"Docker Desktop did not restart: {detail}", "data": result}
         result["restart_status"] = "started"
-
-        # Wait for startup
-        await asyncio.sleep(8)
-
         # Verify
         for _attempt in range(5):
             try:

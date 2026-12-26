@@ -137,6 +137,7 @@ class NetworkOperationResponse(BaseModel):
     status: Literal["success", "error"] = Field(..., description="Status of the operation")
     message: str = Field(..., description="Human-readable message about the result")
     network_id: str | None = Field(None, description="ID of the affected network")
+    data: dict[str, Any] | None = Field(None, description="Details of the operation, e.g. the networks deleted")
     error: str | None = Field(None, description="Error message if operation failed")
 
     @classmethod

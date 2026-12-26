@@ -6,15 +6,19 @@ and automatic recovery from hanging daemon.
 """
 
 import asyncio
-import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from dockermcp.annotations import DESTRUCTIVE
 from dockermcp.mcp_instance import mcp
 
+RECOVERY_FAILED_ADVICE = (
+    "Restart Windows. Your containers and volumes are still on disk; do not reset Docker to fix this."
+)
 
-@mcp.tool()
+
+@mcp.tool(annotations=DESTRUCTIVE)
 async def docker_desktop_status(autofix: bool = False) -> dict[str, Any]:
     """
     Check Docker Desktop daemon health with hang detection and auto-recovery.
@@ -29,7 +33,7 @@ async def docker_desktop_status(autofix: bool = False) -> dict[str, Any]:
     - Warnings for undersized allocations (AI workloads)
 
     Args:
-        autofix: If True, automatically attempt recovery if daemon is hanging
+        autofix: If the daemon does not answer, kill and restart Docker Desktop. All containers stop.
 
     Returns:
         Dictionary with status report and detected issues
@@ -55,28 +59,19 @@ async def docker_desktop_status(autofix: bool = False) -> dict[str, Any]:
     result["checks"]["daemon_responsiveness"] = await _check_daemon_health(autofix=autofix, result=result)
 
     if result["daemon_healthy"]:
-        # 3. Get Docker version
-        result["checks"]["docker_version"] = await _get_docker_version()
-
-        # 4. Get last 10 images
-        result["checks"]["recent_images"] = await _get_recent_images(limit=10)
-
-        # 5. Get last 10 containers
-        result["checks"]["recent_containers"] = await _get_recent_containers(limit=10)
-
-        # 6. Get container summary
-        result["checks"]["container_summary"] = await _get_container_summary()
-
-        # 7. Get disk usage
-        result["checks"]["disk_usage"] = await _get_disk_usage()
-
-        # 8. Get resource stats (if containers running)
-        result["checks"]["resource_stats"] = await _get_resource_stats()
+        # 3. Detailed checks, all at once
+        checks = {
+            "docker_version": _get_docker_version(),
+            "recent_images": _get_recent_images(limit=10),
+            "recent_containers": _get_recent_containers(limit=10),
+            "container_summary": _get_container_summary(),
+            "disk_usage": _get_disk_usage(),
+            "resource_stats": _get_resource_stats(),
+            "docker_config": _get_docker_config(),
+        }
+        result["checks"].update(zip(checks, await asyncio.gather(*checks.values()), strict=True))
     else:
         result["issues"].append("Docker daemon not healthy - skipping detailed checks")
-
-    # 9. Get Docker Desktop configuration
-    result["checks"]["docker_config"] = await _get_docker_config()
 
     # Add recommendations based on findings
     _add_recommendations(result)
@@ -122,7 +117,7 @@ async def _check_daemon_health(autofix: bool, result: dict) -> dict:
                         result["issues"].remove("Daemon hanging - not responding to commands")
                     else:
                         result["issues"].append("Daemon recovery failed - manual intervention needed")
-                        result["recommendations"].append("Run: .\\update-docker-desktop.ps1 -FullWipe")
+                        result["recommendations"].append(RECOVERY_FAILED_ADVICE)
 
         except TimeoutError:
             # Command timed out = daemon is hanging
@@ -140,7 +135,7 @@ async def _check_daemon_health(autofix: bool, result: dict) -> dict:
                     check_result["status"] = "recovered"
                 else:
                     result["issues"].append("Daemon recovery failed after restart")
-                    result["recommendations"].append("Use: docker_desktop_update with full_wipe=True")
+                    result["recommendations"].append(RECOVERY_FAILED_ADVICE)
             else:
                 result["recommendations"].append("Use: docker_daemon_recover to auto-fix hanging daemon")
 
@@ -398,24 +393,18 @@ async def _get_resource_stats() -> dict:
 
 
 async def _get_docker_config() -> dict:
-    """Get Docker Desktop configuration (memory, CPU, swap)."""
+    """Get the memory and CPUs that the engine really has (asked from the engine itself)."""
     try:
-        settings_path = Path.home() / "AppData" / "Roaming" / "Docker" / "settings.json"
-        if settings_path.exists():
-            with open(settings_path) as f:
-                settings = json.load(f)
-
-            memory_mb = settings.get("memoryMiB", "unknown")
-            cpus = settings.get("cpus", "unknown")
-            swap_mb = settings.get("memorySwapMiB", "unknown")
-
-            return {
-                "memory_mb": memory_mb,
-                "cpus": cpus,
-                "swap_mb": swap_mb,
-            }
-        else:
-            return {"error": "Settings file not found"}
+        process = await asyncio.create_subprocess_exec(
+            "docker",
+            "info",
+            "--format={{.MemTotal}} {{.NCPU}}",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, _ = await asyncio.wait_for(process.communicate(), timeout=10.0)
+        memory, cpus = stdout.decode().split()
+        return {"memory_mb": int(memory) // (1024 * 1024), "cpus": int(cpus)}
     except Exception as e:
         return {"error": str(e)}
 
@@ -425,7 +414,7 @@ def _add_recommendations(result: dict) -> None:
     config = result["checks"].get("docker_config", {})
 
     # Check memory allocation
-    memory = config.get("memory_mb", 0)
+    memory = config.get("memory_mb")
     if isinstance(memory, int) and memory < 8192:
         result["recommendations"].append(
             f"Memory allocation is low ({memory}MB). Recommend 12GB+ for AI workloads. "
@@ -433,18 +422,12 @@ def _add_recommendations(result: dict) -> None:
         )
 
     # Check CPU allocation
-    cpus = config.get("cpus", 0)
+    cpus = config.get("cpus")
     if isinstance(cpus, int) and cpus < 4:
         result["recommendations"].append(
             f"CPU allocation is low ({cpus} cores). Recommend 4+ cores. "
             "Go to Docker Desktop Settings > Resources > CPUs"
         )
-
-    # Check disk usage
-    disk = result["checks"].get("disk_usage", {})
-    if disk.get("usage"):
-        # Note: could parse to check for specific thresholds
-        result["recommendations"].append("Run periodic cleanup: docker system prune -a")
 
 
 def _format_status_report(result: dict) -> str:
@@ -476,14 +459,14 @@ def _format_status_report(result: dict) -> str:
         # Images
         images_info = checks.get("recent_images", {})
         if "count" in images_info:
-            lines.append(f"\nLast 10 Images ({images_info['count']} total):")
+            lines.append(f"\nLast {images_info['count']} Images:")
             for img in images_info.get("images", []):
                 lines.append(f"  {img['name']:<40} {img['size']:<15} {img['created']}")
 
         # Containers
         containers_info = checks.get("recent_containers", {})
         if "count" in containers_info:
-            lines.append(f"\nLast 10 Containers ({containers_info['count']} total):")
+            lines.append(f"\nLast {containers_info['count']} Containers:")
             for cont in containers_info.get("containers", []):
                 lines.append(f"  {cont['name']:<20} {cont['status']:<25} {cont['ports']:<30}")
 
@@ -505,10 +488,7 @@ def _format_status_report(result: dict) -> str:
         # Config
         config = checks.get("docker_config", {})
         if config and "error" not in config:
-            lines.append(
-                f"\nDocker Config: Memory={config.get('memory_mb', '?')}MB, "
-                f"CPUs={config.get('cpus', '?')}, Swap={config.get('swap_mb', '?')}MB"
-            )
+            lines.append(f"\nDocker Config: Memory={config.get('memory_mb', '?')}MB, CPUs={config.get('cpus', '?')}")
 
     # Issues
     if result["issues"]:

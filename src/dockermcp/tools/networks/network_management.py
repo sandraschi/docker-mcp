@@ -19,6 +19,7 @@ from typing import Any, Literal, TypeVar
 from docker.errors import DockerException
 from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, ValidationInfo, field_validator
 
+from dockermcp.annotations import DESTRUCTIVE, READ_ONLY, WRITE
 from dockermcp.docker_context import check_docker_available, docker_client
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
@@ -263,7 +264,7 @@ class NetworkInspectResponse(BaseResponse[NetworkInspectResult]):
 # Tools implementation
 
 
-@mcp.tool
+@mcp.tool(annotations=DESTRUCTIVE)
 @check_docker_available
 async def remove_network(network_id: str, force: bool = False) -> dict[str, Any]:
     """
@@ -271,12 +272,16 @@ async def remove_network(network_id: str, force: bool = False) -> dict[str, Any]
 
     Args:
         network_id: ID or name of the network to remove
-        force: Force removal even if in use
+        force: Disconnect the containers that still use the network first
     """
     try:
         client = docker_client
         network = client.networks.get(network_id)
-        network.remove(force=force)
+        if force:
+            # Docker has no forced removal: a network can go only when nothing is attached.
+            for attached in network.attrs.get("Containers") or {}:
+                network.disconnect(attached, force=True)
+        network.remove()
 
         logger.info(f"Successfully removed network: {network_id}")
         return {
@@ -290,7 +295,7 @@ async def remove_network(network_id: str, force: bool = False) -> dict[str, Any]
         return {"status": "error", "message": error_msg, "error": str(e)}
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def list_networks(params: NetworkListRequest) -> NetworkListResponse:
     """
@@ -323,7 +328,7 @@ async def list_networks(params: NetworkListRequest) -> NetworkListResponse:
         return NetworkListResponse.error_response(error=str(e), message="Unexpected error")
 
 
-@mcp.tool
+@mcp.tool(annotations=WRITE)
 @check_docker_available
 async def create_network(params: NetworkCreateRequest) -> NetworkCreateResponse:
     """
@@ -352,7 +357,7 @@ async def create_network(params: NetworkCreateRequest) -> NetworkCreateResponse:
         return NetworkCreateResponse.error_response(error=str(e), message="Failed to create network")
 
 
-@mcp.tool
+@mcp.tool(annotations=WRITE)
 @check_docker_available
 async def connect_container_to_network(params: NetworkConnectRequest) -> NetworkConnectResponse:
     """
@@ -364,11 +369,10 @@ async def connect_container_to_network(params: NetworkConnectRequest) -> Network
         network = client.networks.get(params.network)
 
         endpoint_config = {}
-        if params.ipv4_address or params.ipv6_address:
-            endpoint_config["ipam_config"] = client.api.create_ipam_config(
-                ipv4_address=str(params.ipv4_address) if params.ipv4_address else None,
-                ipv6_address=str(params.ipv6_address) if params.ipv6_address else None,
-            )
+        if params.ipv4_address:
+            endpoint_config["ipv4_address"] = str(params.ipv4_address)
+        if params.ipv6_address:
+            endpoint_config["ipv6_address"] = str(params.ipv6_address)
 
         if params.aliases:
             endpoint_config["aliases"] = params.aliases
@@ -391,7 +395,7 @@ async def connect_container_to_network(params: NetworkConnectRequest) -> Network
         return NetworkConnectResponse.error_response(error=str(e))
 
 
-@mcp.tool
+@mcp.tool(annotations=DESTRUCTIVE)
 @check_docker_available
 async def disconnect_container_from_network(params: NetworkDisconnectRequest) -> NetworkDisconnectResponse:
     """
@@ -412,7 +416,7 @@ async def disconnect_container_from_network(params: NetworkDisconnectRequest) ->
         return NetworkDisconnectResponse.error_response(error=str(e))
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def inspect_network(params: str | dict[str, Any]) -> NetworkInspectResponse:
     """
