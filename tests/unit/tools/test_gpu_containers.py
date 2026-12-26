@@ -2,7 +2,7 @@
 Test suite for GPU container tools.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 

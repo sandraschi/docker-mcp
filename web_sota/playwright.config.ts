@@ -27,6 +27,7 @@ export default defineConfig({
       env: {
         VITE_PORT: String(frontendPort),
         VITE_API_TARGET: `http://127.0.0.1:${backendPort}`,
+        VITE_API_BASE: `http://127.0.0.1:${backendPort}`,
       },
       url: `http://127.0.0.1:${frontendPort}`,
       timeout: 60000,

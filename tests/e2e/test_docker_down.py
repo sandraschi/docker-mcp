@@ -14,9 +14,8 @@ from pathlib import Path
 # Add the project root to the Python path
 sys.path.append(str(Path(__file__).parent.parent))
 
-from dockermcp.tools.containers.list_containers import ListContainersParams, list_containers
-
 from dockermcp import get_docker_status
+from dockermcp.tools.containers.list_containers import ListContainersParams, list_containers
 from dockermcp.tools.docker_reconnect import ReconnectDockerParams, reconnect_docker
 from dockermcp.tools.docker_status import get_docker_status_tool as docker_status
 

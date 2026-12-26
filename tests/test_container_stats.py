@@ -15,7 +15,6 @@ from dockermcp.tools.containers.container_stats import (
     BlockIOStats,
     ContainerStats,
     ContainerStatsParams,
-    ContainerStatsResponse,
     CPUStats,
     MemoryStats,
     NetworkStats,

@@ -9,4 +9,6 @@ import os
 import pytest
 
 if os.getenv("RUN_INTEGRATION") != "1":
-    pytest.skip("Integration tests need a live Docker + monitoring stack (set RUN_INTEGRATION=1)", allow_module_level=True)
+    pytest.skip(
+        "Integration tests need a live Docker + monitoring stack (set RUN_INTEGRATION=1)", allow_module_level=True
+    )

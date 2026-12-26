@@ -31,9 +31,7 @@ async def test_start_container(docker_mock):
     """Test starting a container via the lifecycle module."""
     _client, container = docker_mock
 
-    response = await manage_container_lifecycle(
-        ContainerLifecycleParams(container_id="test-container", action="start")
-    )
+    response = await manage_container_lifecycle(ContainerLifecycleParams(container_id="test-container", action="start"))
 
     assert response["success"] is True
     assert response["container_id"] == "test-container"
@@ -51,7 +49,7 @@ async def test_remove_container_force(docker_mock):
 
     assert response["success"] is True
     container.remove.assert_called_once()
-    args, kwargs = container.remove.call_args
+    _, kwargs = container.remove.call_args
     assert kwargs.get("force") is True
 
 
@@ -79,8 +77,6 @@ async def test_container_not_found(docker_mock):
     from fastmcp.exceptions import ToolError
 
     with pytest.raises(ToolError) as exc_info:
-        await manage_container_lifecycle(
-            ContainerLifecycleParams(container_id="nonexistent", action="start")
-        )
+        await manage_container_lifecycle(ContainerLifecycleParams(container_id="nonexistent", action="start"))
 
     assert "not found" in str(exc_info.value).lower()
