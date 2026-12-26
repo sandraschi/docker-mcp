@@ -1,15 +1,24 @@
 {
   "manifest_version": "0.2",
   "name": "schip-mcp-docker",
-  "version": "3.5.0",
-  "description": "FastMCP 3.3 server for comprehensive Docker operations",
-  "author": { "name": "sandraschi" },
+  "display_name": "Docker MCP",
+  "version": "3.6.0",
+  "description": "Docker for AI apps: containers, images, volumes, networks, Compose, backups, Docker Desktop",
+  "author": {
+    "name": "sandraschi"
+  },
   "server": {
     "type": "python",
     "entry_point": "run_server.py",
     "mcp_config": {
       "command": "uv",
-      "args": ["run","--directory","${__dirname}","python","${__dirname}/run_server.py"],
+      "args": [
+        "run",
+        "--directory",
+        "${__dirname}",
+        "python",
+        "${__dirname}/run_server.py"
+      ],
       "env": {
         "PYTHONPATH": "${__dirname}/src",
         "PYTHONUNBUFFERED": "1"
@@ -17,43 +26,209 @@
     }
   },
   "tools": [
-    { "name": "main_stdio", "description": "main(stdio)" },
-    { "name": "main_http", "description": "main(http)" },
-    { "name": "main_sse", "description": "main(sse)" },
-    { "name": "docker_containers_card", "description": "docker_containers_card" },
-    { "name": "docker_desktop_status_card", "description": "docker_desktop_status_card" },
-    { "name": "docker_system_info_card", "description": "Engine system info as a Prefab card." },
-    { "name": "health", "description": "health" },
-    { "name": "get_dashboard", "description": "Get dashboard overview with system info and container status" },
-    { "name": "get_containers", "description": "Get list of all containers" },
-    { "name": "get_tools", "description": "Get list of available MCP tools" },
-    { "name": "list_containers", "description": "list_containers" },
-    { "name": "example_tool", "description": "example_tool" },
-    { "name": "agentic_container_workflow", "description": "agentic_container_workflow" },
-    { "name": "get_docker_status_tool", "description": "get_docker_status_tool" },
-    { "name": "docker_daemon_recover", "description": "docker_daemon_recover" },
-    { "name": "docker_daemon_restart", "description": "docker_daemon_restart" },
-    { "name": "docker_desktop_status", "description": "docker_desktop_status" },
-    { "name": "docker_desktop_update", "description": "docker_desktop_update" },
-    { "name": "list_gpus", "description": "list_gpus" },
-    { "name": "get_gpu_info", "description": "get_gpu_info" },
-    { "name": "monitor_gpu_usage", "description": "monitor_gpu_usage" },
-    { "name": "get_image_history", "description": "get_image_history" },
-    { "name": "list_volumes", "description": "list_volumes" },
-    { "name": "create_volume", "description": "create_volume" },
-    { "name": "remove_volume", "description": "remove_volume" },
-    { "name": "prune_volumes", "description": "prune_volumes" },
-    { "name": "capabilities", "description": "capabilities" },
-    { "name": "list_tools", "description": "list_tools" },
-    { "name": "llm_providers", "description": "llm_providers" },
-    { "name": "logs_query", "description": "logs_query" },
-    { "name": "logs_stats", "description": "logs_stats" },
-    { "name": "logs_export", "description": "logs_export" },
-    { "name": "logs_clear", "description": "logs_clear" },
-    { "name": "api_containers", "description": "api_containers" },
-    { "name": "api_system", "description": "api_system" },
-    { "name": "api_images", "description": "api_images" },
-    { "name": "api_dashboard", "description": "api_dashboard" },
-    { "name": "chat", "description": "chat" }
+    {
+      "name": "agentic_container_workflow",
+      "description": "Ask an LLM for a step-by-step plan of a container workflow. It runs nothing itself."
+    },
+    {
+      "name": "agentic_workflow",
+      "description": "Multi-step Docker agentic workflows."
+    },
+    {
+      "name": "build_image",
+      "description": "Build an image from a Dockerfile. Returns when the build has finished."
+    },
+    {
+      "name": "compose_operations",
+      "description": "Docker Compose CRUD and debug operations."
+    },
+    {
+      "name": "connect_container_to_network",
+      "description": "Connect a container to a network."
+    },
+    {
+      "name": "container_analyze",
+      "description": "Analyze a container's health, resource trends, and recommend actions."
+    },
+    {
+      "name": "create_gpu_container",
+      "description": "Create and start a GPU-accelerated Docker container."
+    },
+    {
+      "name": "create_network",
+      "description": "Create a new Docker network."
+    },
+    {
+      "name": "create_volume",
+      "description": "Create a new Docker volume."
+    },
+    {
+      "name": "disconnect_container_from_network",
+      "description": "Disconnect a container from a network."
+    },
+    {
+      "name": "docker_backup",
+      "description": "Backup and restore Docker resources."
+    },
+    {
+      "name": "docker_containers_card",
+      "description": "List containers as a Prefab card (fleet list/status surface)."
+    },
+    {
+      "name": "docker_daemon_recover",
+      "description": "Recover a hanging Docker daemon by force. All running containers stop."
+    },
+    {
+      "name": "docker_daemon_restart",
+      "description": "Gracefully restart Docker Desktop with docker desktop restart. All running containers stop."
+    },
+    {
+      "name": "docker_desktop_status",
+      "description": "Check Docker Desktop daemon health with hang detection and auto-recovery."
+    },
+    {
+      "name": "docker_desktop_status_card",
+      "description": "Docker Desktop / daemon status as a Prefab card."
+    },
+    {
+      "name": "docker_desktop_update",
+      "description": "Fix Docker Desktop update elevation errors. Stops and restarts Docker Desktop."
+    },
+    {
+      "name": "docker_images_card",
+      "description": "Image inventory as a Prefab card."
+    },
+    {
+      "name": "docker_system_info_card",
+      "description": "Engine system info as a Prefab card."
+    },
+    {
+      "name": "execute_in_container",
+      "description": "Execute a command in a running Docker container."
+    },
+    {
+      "name": "get_container_gpu_info",
+      "description": "Get GPU information for a running container."
+    },
+    {
+      "name": "get_container_logs",
+      "description": "Retrieve logs from a Docker container with various filtering options."
+    },
+    {
+      "name": "get_container_resources",
+      "description": "Show the CPU, memory and process limits set on a container. null means no limit."
+    },
+    {
+      "name": "get_container_stats",
+      "description": "Measure a running container's CPU, memory, network and disk use once (takes about 2 seconds)."
+    },
+    {
+      "name": "get_disk_usage",
+      "description": "Get detailed Docker disk usage information."
+    },
+    {
+      "name": "get_docker_status_tool",
+      "description": "Get the current status of the Docker daemon and related services."
+    },
+    {
+      "name": "get_gpu_info",
+      "description": "Get detailed information about a specific GPU."
+    },
+    {
+      "name": "get_image_history",
+      "description": "Get the history of a Docker image."
+    },
+    {
+      "name": "get_system_info",
+      "description": "Get comprehensive Docker system information."
+    },
+    {
+      "name": "image_compare",
+      "description": "Compare two Docker images and show their differences."
+    },
+    {
+      "name": "inspect_container",
+      "description": "Show a container's configuration: image, state, ports, networks, mounts, labels, restart policy."
+    },
+    {
+      "name": "inspect_network",
+      "description": "Inspect a Docker network."
+    },
+    {
+      "name": "inspect_volume",
+      "description": "Inspect a Docker volume."
+    },
+    {
+      "name": "list_containers",
+      "description": "List Docker containers with optional filtering."
+    },
+    {
+      "name": "list_gpus",
+      "description": "List all available NVIDIA GPUs and their current status."
+    },
+    {
+      "name": "list_images",
+      "description": "List Docker images with filtering options."
+    },
+    {
+      "name": "list_networks",
+      "description": "List Docker networks with optional filtering."
+    },
+    {
+      "name": "list_volumes",
+      "description": "List Docker volumes with filtering options."
+    },
+    {
+      "name": "manage_container",
+      "description": "Create, start, stop, restart, pause, unpause or remove a container."
+    },
+    {
+      "name": "monitor_gpu_usage",
+      "description": "Monitor GPU usage in real-time for a specified duration."
+    },
+    {
+      "name": "parse_duration",
+      "description": "Parse a duration string into seconds."
+    },
+    {
+      "name": "prune_images",
+      "description": "Remove unused Docker images."
+    },
+    {
+      "name": "prune_system",
+      "description": "Prune unused Docker system resources."
+    },
+    {
+      "name": "prune_volumes",
+      "description": "Remove unused Docker volumes."
+    },
+    {
+      "name": "pull_image",
+      "description": "Pull an image from its registry and say whether the local copy changed."
+    },
+    {
+      "name": "push_image",
+      "description": "Upload a local image to its registry. This publishes it and replaces the tag there."
+    },
+    {
+      "name": "reconnect_docker",
+      "description": "Attempt to reconnect to the Docker daemon."
+    },
+    {
+      "name": "remove_network",
+      "description": "Remove a Docker network by ID or name."
+    },
+    {
+      "name": "remove_volume",
+      "description": "Remove a Docker volume."
+    },
+    {
+      "name": "search_images",
+      "description": "Search Docker Hub for images."
+    },
+    {
+      "name": "tag_image",
+      "description": "Tag a Docker image."
+    }
   ]
 }
