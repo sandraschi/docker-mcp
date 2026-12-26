@@ -37,6 +37,13 @@ The frontend renders expandable cards for each tool call with:
 - Tool name, parameters, timing
 - Result preview (first 1000 chars)
 
+If the chosen model is not installed or the provider does not answer, the chat shows that error instead of an empty reply.
+
+### Login
+
+The chat needs no login: the backend only listens on this computer. To ask for one, set both `MCP_USER` and
+`MCP_PASS` for the backend. Versions before 3.6.0 had a default password; it is gone.
+
 ## Agentic Workflows (MCP Tool)
 
 `agentic_workflow` provides four multi-step operations:
@@ -62,9 +69,10 @@ Uses the Docker SDK directly, not CLI subprocess.
 5. Return issues list + suggestions
 
 ### rollback
-1. `docker compose down -v` (stops + removes volumes)
-2. Confirm success
+1. `docker compose down` (stops and removes the containers)
+2. With `remove_volumes=true` also deletes the project's volumes and all data in them. Default: volumes are kept
+3. Reports whether it worked
 
 ## SEP-1577 Sampling
 
-`agentic_container_workflow` uses FastMCP 3.4 `ctx.sample()` for autonomous multi-step orchestration. The LLM plans and executes tool calls without client round-trips. Falls back to structured guidance when sampling is unavailable (no Ollama/LM Studio configured).
+`agentic_container_workflow` uses `ctx.sample()` to ask an LLM for a step-by-step plan. It runs nothing itself: the client decides which of the suggested tools to call. When no LLM can be reached, it says so and names the reason.

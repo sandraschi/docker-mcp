@@ -18,6 +18,7 @@ Used for image provenance matching (`myai-*` → `myai`, …) and the compose-fi
 | `MCP_HOST` | `127.0.0.1` | HTTP bind address |
 | `MCP_PORT` | `10807` | HTTP / web bridge port |
 | `MCP_PATH` | `/mcp` | HTTP MCP path |
+| `MCP_USER` / `MCP_PASS` | *(unset)* | Set both to ask for a login in the web chat. Unset means no login |
 
 ### Installed sidecar (`docker-mcp-backend.exe`) and IDE registration
 
@@ -81,4 +82,4 @@ calls fail until it returns or the client restarts the stdio process.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `VITE_API_BASE` | *(empty)* | Set to `http://127.0.0.1:10807` when building `web_sota` for Tauri |
+| `VITE_API_BASE` | *(empty)* | Set to `http://127.0.0.1:11292` when building `web_sota` for Tauri (`native/build.ps1` does this) |

@@ -26,6 +26,9 @@ Docker Data
 | `restore_volume` | .tar.gz + volume name | restored volume | — |
 | `export_compose` | project name | directory (config + container list + images) | project size |
 
+`restore_volume` unpacks into the volume you name; stop the containers that use it first.
+`export_compose` does not copy volume data: back up each volume with `backup_volume`.
+
 ## Examples
 
 ```python

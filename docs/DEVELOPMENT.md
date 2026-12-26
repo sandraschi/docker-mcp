@@ -56,7 +56,7 @@ The sidecar (`run_server.py`) follows the arxiv-mcp contract:
   (`docker_mcp/daemon_probe.py`; see [CONFIGURATION.md](CONFIGURATION.md)). Opt out: `DOCKER_MCP_NO_PROXY=1`.
 
 ```powershell
-uv run python scripts/smoke_stdio.py uv run python run_server.py --stdio   # expects: initialize ok, 43 tools
+uv run python scripts/smoke_stdio.py uv run python run_server.py --stdio   # expects: initialize ok, 51 tools
 ```
 
 ## Building the release artifacts
@@ -72,7 +72,8 @@ just cua-nsis-test    # REQUIRED before a release: installs the real installer, 
 **`just build-native`** (`native/build.ps1`): `tsc` + Vite build with `VITE_API_BASE` baked to the operator port,
 PyInstaller from the project venv (`.venv\Scripts\pyinstaller.exe`, never `uv run pyinstaller`), frozen-backend
 smoke tests (HTTP `/api/health` + `/api/v1/diagnostics`, **and** a stdio MCP handshake), then Tauri/NSIS.
-Only `.env.example` is bundled, never `.env`. Output: `dist/Docker MCP_<ver>_x64-setup.exe`.
+Only `.env.example` is bundled, never `.env`. Needs `mcp-central-docs` next to this repo (installer template).
+Output: `dist/docker-mcp-<ver>-setup.exe`.
 
 **`just mcpb-pack`** (`mcpb/pack.ps1`): stages `src/dockermcp` + `src/docker_mcp` into `mcpb/src`, runs import isolation,
 AST, pollution and launch checks, then packs. Output: `dist/schip-mcp-docker-v<ver>.mcpb` (the manifest name).
@@ -84,10 +85,11 @@ using the machine. It writes `cua-reports/cua-result.json`, which the release ga
 ### Publishing a release
 
 ```powershell
-$v = "3.5.0"   # == mcpb/manifest.json == native/tauri.conf.json == tag without the "v"
-Copy-Item "dist\Docker MCP_${v}_x64-setup.exe" "dist\docker-mcp-$v-setup.exe"
+$v = "3.6.0"   # == mcpb/manifest.json == native/tauri.conf.json == server.json == tag without the "v"
 Copy-Item "dist\schip-mcp-docker-v$v.mcpb"     "dist\docker-mcp-$v.mcpb"
 pwsh ..\mcp-central-docs\scripts\check-release-gate.ps1 -Repo . -Local -Version $v   # must pass first
+# Put the bundle's SHA-256 into server.json and commit it BEFORE the release: the tag starts the
+# "Publish to MCP Registry" workflow, which reads server.json. A published version cannot be replaced.
 gh release create "v$v" "dist\docker-mcp-$v.mcpb" "dist\docker-mcp-$v-setup.exe" --title "Docker MCP $v" --notes "..."
 pwsh ..\mcp-central-docs\scripts\check-release-gate.ps1 -Repo . -Version $v          # verify what is published
 ```

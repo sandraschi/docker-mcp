@@ -2,11 +2,11 @@
   "$schema": "https://glama.ai/mcp/schemas/server.json",
   "maintainers": ["sandraschi"],
   "name": "docker-mcp",
-  "description": "FastMCP 3.4 Docker control plane with sampling, prefab UI, agentic workflows, web dashboard, and Tauri native installer.",
+  "description": "Docker control plane with sampling, prefab UI, agentic workflows, web dashboard, and Tauri native installer.",
   "type": "mcp_server",
   "status": "beta",
   "framework": "FastMCP 3.4",
-  "tools": 40,
+  "tools": 51,
   "transport": ["stdio", "http"],
   "keywords": [
     "docker",

@@ -26,7 +26,7 @@ Docker MCP Server is a FastMCP 3.5 server providing:
 - `docker_desktop_status(autofix: bool)` - Check daemon health with hang detection, list images/containers
 - `docker_daemon_recover()` - Emergency recovery from hanging daemon
 - `docker_daemon_restart()` - Graceful daemon restart
-- `docker_desktop_update(full_wipe: bool)` - Fix update elevation errors
+- `docker_desktop_update()` - Fix update elevation errors (`full_wipe` deletes all Docker data and needs a typed confirmation)
 
 ### Core Docker Operations
 - Container management (full lifecycle)
@@ -133,20 +133,17 @@ See `justfile` for available commands:
 - docker_desktop_status(autofix=bool) - Check daemon health
 - docker_daemon_recover() - Recover hanging daemon
 - docker_daemon_restart() - Restart daemon
-- docker_desktop_update(full_wipe=bool) - Fix elevation errors
+- docker_desktop_update() - Fix elevation errors
 
 ### Container Management
 - list_containers() - List all containers
-- start_container(container_id) - Start container
-- stop_container(container_id) - Stop container
-- restart_container(container_id) - Restart container
-- remove_container(container_id) - Remove container
-- get_container_logs(container_id) - View logs
+- manage_container(operation, container_id) - create, start, stop, restart, pause, unpause, remove
+- get_container_logs(params) - View logs
 
 ### Image Management
 - list_images() - List images
 - pull_image(repository) - Pull image
-- remove_image(image_id) - Remove image
+- prune_images(dry_run) - Remove untagged images
 
 ### Network Management
 - list_networks() - List networks

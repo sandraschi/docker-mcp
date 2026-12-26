@@ -47,8 +47,8 @@ The file is parsed on the backend by `compose_analysis.py`, which extracts:
 |-----------|---------|
 | `list` | All compose projects (running or all) |
 | `ps` | Container states for a project |
-| `up` | Start services (detach, build flags) |
-| `down` | Stop services (remove volumes flag) |
+| `up` | Start services (detach, build flags, `project_dir` with the compose file) |
+| `down` | Stop services (`volumes=true` also deletes their data) |
 | `logs` | Fetch logs per service or project |
 | `build` | Rebuild service images (no-cache flag) |
 | `config` | Validate and render YAML |

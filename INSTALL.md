@@ -15,6 +15,9 @@ Node.js, Rust or `just` to use them.
 2. Run it. It installs per user (no admin prompt) and is unsigned, so Windows SmartScreen may warn: choose **More info → Run anyway**
 3. Launch **Docker MCP** from the Start menu
 
+The installer can also register the MCP server in the AI apps it finds (Claude, Cursor and others). It asks first;
+`/NOMCP` on the command line skips it. Uninstalling removes only the entries it made.
+
 This installs the dashboard and the backend. The app starts its own backend on `127.0.0.1:11292`; it does not
 collide with a dev stack on 10806/10807.
 
@@ -68,7 +71,7 @@ If you prefer not to use `just`:
 4. Start the server:
    ```powershell
    # stdio mode (for MCP clients like Claude Desktop)
-   uv run python -m docker_mcp.server
+   uv run python -m dockermcp
 
    # HTTP web bridge (API + optional built UI)
    uv run uvicorn customization.server:app --host 127.0.0.1 --port 10807

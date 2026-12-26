@@ -1,6 +1,34 @@
 # Changelog
 
-## [Unreleased]
+## [3.6.0] - 2026-12-26
+
+### Security and data safety
+- `docker_desktop_update` with `full_wipe` deletes every image, container and volume. It now runs only with
+  `confirm_data_loss="delete all docker data"`; the server no longer recommends it as an ordinary fix.
+- `agentic_workflow` rollback keeps the project's volumes. It deleted them, with all data, on every rollback;
+  now only `remove_volumes=true` does.
+- The web chat had a fixed default password that was printed in the help page. It is gone. The backend listens on this
+  computer only; set `MCP_USER` and `MCP_PASS` to ask for a login.
+- The desktop app no longer kills whichever program holds its port, and no longer asks for administrator rights to do so.
+
+### Added
+- Eight tools that were documented but never reachable: `manage_container`, `inspect_container`, `get_container_stats`,
+  `get_container_resources`, `pull_image`, `build_image`, `push_image`, `compose_operations`. The server has 51 tools.
+- `search_images` and `image_compare` give real results; `agentic_workflow` deploy takes `project_dir`.
+- The installer asks whether to register the server in the AI apps it finds. `/NOMCP` skips it.
+- `GET /api/v1/request-log`: the requests the backend received, for the installer test.
+
+### Fixed
+- AI chat works: it failed with a login error and could not read the answer. A missing model or a stopped provider is
+  shown as an error.
+- Volumes page: showed "0 in use" for every volume.
+- Prune previews list what would really be removed.
+- `docker_desktop_status_card` said "OK" for a stopped engine; planner and LLM tools claimed success without a result.
+- `execute_in_container` returns the exit code and stops at its timeout; log `tail` and `since` work; the GPU list works;
+  `1h30m` is read as 90 minutes.
+- Installed app: the Examples page was empty and the skill resource was missing.
+- Compose file scan of a large folder takes about 10 s instead of 34 s.
+- The guides and examples in the Claude Desktop bundle named tools that do not exist.
 
 ### Changed (2026-12-23)
 - The installed app's backend port is now 11292 (was 11240, which the fleet registry gave to
