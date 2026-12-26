@@ -1,934 +1,108 @@
-{
-  "examples": [
-    {
-      "id": "container_001",
-      "description": "Container operation example 1",
-      "prompt": "List and manage Docker containers example 1",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_002",
-      "description": "Container operation example 2",
-      "prompt": "List and manage Docker containers example 2",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_003",
-      "description": "Container operation example 3",
-      "prompt": "List and manage Docker containers example 3",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_004",
-      "description": "Container operation example 4",
-      "prompt": "List and manage Docker containers example 4",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_005",
-      "description": "Container operation example 5",
-      "prompt": "List and manage Docker containers example 5",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_006",
-      "description": "Container operation example 6",
-      "prompt": "List and manage Docker containers example 6",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_007",
-      "description": "Container operation example 7",
-      "prompt": "List and manage Docker containers example 7",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_008",
-      "description": "Container operation example 8",
-      "prompt": "List and manage Docker containers example 8",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_009",
-      "description": "Container operation example 9",
-      "prompt": "List and manage Docker containers example 9",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_010",
-      "description": "Container operation example 10",
-      "prompt": "List and manage Docker containers example 10",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_011",
-      "description": "Container operation example 11",
-      "prompt": "List and manage Docker containers example 11",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_012",
-      "description": "Container operation example 12",
-      "prompt": "List and manage Docker containers example 12",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_013",
-      "description": "Container operation example 13",
-      "prompt": "List and manage Docker containers example 13",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_014",
-      "description": "Container operation example 14",
-      "prompt": "List and manage Docker containers example 14",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_015",
-      "description": "Container operation example 15",
-      "prompt": "List and manage Docker containers example 15",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_016",
-      "description": "Container operation example 16",
-      "prompt": "List and manage Docker containers example 16",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_017",
-      "description": "Container operation example 17",
-      "prompt": "List and manage Docker containers example 17",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_018",
-      "description": "Container operation example 18",
-      "prompt": "List and manage Docker containers example 18",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_019",
-      "description": "Container operation example 19",
-      "prompt": "List and manage Docker containers example 19",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_020",
-      "description": "Container operation example 20",
-      "prompt": "List and manage Docker containers example 20",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_021",
-      "description": "Container operation example 21",
-      "prompt": "List and manage Docker containers example 21",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_022",
-      "description": "Container operation example 22",
-      "prompt": "List and manage Docker containers example 22",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_023",
-      "description": "Container operation example 23",
-      "prompt": "List and manage Docker containers example 23",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_024",
-      "description": "Container operation example 24",
-      "prompt": "List and manage Docker containers example 24",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_025",
-      "description": "Container operation example 25",
-      "prompt": "List and manage Docker containers example 25",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_026",
-      "description": "Container operation example 26",
-      "prompt": "List and manage Docker containers example 26",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_027",
-      "description": "Container operation example 27",
-      "prompt": "List and manage Docker containers example 27",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_028",
-      "description": "Container operation example 28",
-      "prompt": "List and manage Docker containers example 28",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_029",
-      "description": "Container operation example 29",
-      "prompt": "List and manage Docker containers example 29",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "container_030",
-      "description": "Container operation example 30",
-      "prompt": "List and manage Docker containers example 30",
-      "tool": "docker_container_list",
-      "params": {
-        "operation": "list",
-        "all": true
-      }
-    },
-    {
-      "id": "image_001",
-      "description": "Image operation example 1",
-      "prompt": "Pull and manage Docker images example 1",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_002",
-      "description": "Image operation example 2",
-      "prompt": "Pull and manage Docker images example 2",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_003",
-      "description": "Image operation example 3",
-      "prompt": "Pull and manage Docker images example 3",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_004",
-      "description": "Image operation example 4",
-      "prompt": "Pull and manage Docker images example 4",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_005",
-      "description": "Image operation example 5",
-      "prompt": "Pull and manage Docker images example 5",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_006",
-      "description": "Image operation example 6",
-      "prompt": "Pull and manage Docker images example 6",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_007",
-      "description": "Image operation example 7",
-      "prompt": "Pull and manage Docker images example 7",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_008",
-      "description": "Image operation example 8",
-      "prompt": "Pull and manage Docker images example 8",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_009",
-      "description": "Image operation example 9",
-      "prompt": "Pull and manage Docker images example 9",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_010",
-      "description": "Image operation example 10",
-      "prompt": "Pull and manage Docker images example 10",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_011",
-      "description": "Image operation example 11",
-      "prompt": "Pull and manage Docker images example 11",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_012",
-      "description": "Image operation example 12",
-      "prompt": "Pull and manage Docker images example 12",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_013",
-      "description": "Image operation example 13",
-      "prompt": "Pull and manage Docker images example 13",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_014",
-      "description": "Image operation example 14",
-      "prompt": "Pull and manage Docker images example 14",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_015",
-      "description": "Image operation example 15",
-      "prompt": "Pull and manage Docker images example 15",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_016",
-      "description": "Image operation example 16",
-      "prompt": "Pull and manage Docker images example 16",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_017",
-      "description": "Image operation example 17",
-      "prompt": "Pull and manage Docker images example 17",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_018",
-      "description": "Image operation example 18",
-      "prompt": "Pull and manage Docker images example 18",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_019",
-      "description": "Image operation example 19",
-      "prompt": "Pull and manage Docker images example 19",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "image_020",
-      "description": "Image operation example 20",
-      "prompt": "Pull and manage Docker images example 20",
-      "tool": "docker_image_pull",
-      "params": {
-        "image": "nginx:latest"
-      }
-    },
-    {
-      "id": "network_001",
-      "description": "Network operation example 1",
-      "prompt": "Create and manage Docker networks example 1",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-1",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_002",
-      "description": "Network operation example 2",
-      "prompt": "Create and manage Docker networks example 2",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-2",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_003",
-      "description": "Network operation example 3",
-      "prompt": "Create and manage Docker networks example 3",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-3",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_004",
-      "description": "Network operation example 4",
-      "prompt": "Create and manage Docker networks example 4",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-4",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_005",
-      "description": "Network operation example 5",
-      "prompt": "Create and manage Docker networks example 5",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-5",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_006",
-      "description": "Network operation example 6",
-      "prompt": "Create and manage Docker networks example 6",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-6",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_007",
-      "description": "Network operation example 7",
-      "prompt": "Create and manage Docker networks example 7",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-7",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_008",
-      "description": "Network operation example 8",
-      "prompt": "Create and manage Docker networks example 8",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-8",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_009",
-      "description": "Network operation example 9",
-      "prompt": "Create and manage Docker networks example 9",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-9",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_010",
-      "description": "Network operation example 10",
-      "prompt": "Create and manage Docker networks example 10",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-10",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_011",
-      "description": "Network operation example 11",
-      "prompt": "Create and manage Docker networks example 11",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-11",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_012",
-      "description": "Network operation example 12",
-      "prompt": "Create and manage Docker networks example 12",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-12",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_013",
-      "description": "Network operation example 13",
-      "prompt": "Create and manage Docker networks example 13",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-13",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_014",
-      "description": "Network operation example 14",
-      "prompt": "Create and manage Docker networks example 14",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-14",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "network_015",
-      "description": "Network operation example 15",
-      "prompt": "Create and manage Docker networks example 15",
-      "tool": "docker_network_create",
-      "params": {
-        "name": "test-net-15",
-        "driver": "bridge"
-      }
-    },
-    {
-      "id": "volume_001",
-      "description": "Volume operation example 1",
-      "prompt": "Create and manage Docker volumes example 1",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-1"
-      }
-    },
-    {
-      "id": "volume_002",
-      "description": "Volume operation example 2",
-      "prompt": "Create and manage Docker volumes example 2",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-2"
-      }
-    },
-    {
-      "id": "volume_003",
-      "description": "Volume operation example 3",
-      "prompt": "Create and manage Docker volumes example 3",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-3"
-      }
-    },
-    {
-      "id": "volume_004",
-      "description": "Volume operation example 4",
-      "prompt": "Create and manage Docker volumes example 4",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-4"
-      }
-    },
-    {
-      "id": "volume_005",
-      "description": "Volume operation example 5",
-      "prompt": "Create and manage Docker volumes example 5",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-5"
-      }
-    },
-    {
-      "id": "volume_006",
-      "description": "Volume operation example 6",
-      "prompt": "Create and manage Docker volumes example 6",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-6"
-      }
-    },
-    {
-      "id": "volume_007",
-      "description": "Volume operation example 7",
-      "prompt": "Create and manage Docker volumes example 7",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-7"
-      }
-    },
-    {
-      "id": "volume_008",
-      "description": "Volume operation example 8",
-      "prompt": "Create and manage Docker volumes example 8",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-8"
-      }
-    },
-    {
-      "id": "volume_009",
-      "description": "Volume operation example 9",
-      "prompt": "Create and manage Docker volumes example 9",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-9"
-      }
-    },
-    {
-      "id": "volume_010",
-      "description": "Volume operation example 10",
-      "prompt": "Create and manage Docker volumes example 10",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-10"
-      }
-    },
-    {
-      "id": "volume_011",
-      "description": "Volume operation example 11",
-      "prompt": "Create and manage Docker volumes example 11",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-11"
-      }
-    },
-    {
-      "id": "volume_012",
-      "description": "Volume operation example 12",
-      "prompt": "Create and manage Docker volumes example 12",
-      "tool": "docker_volume_create",
-      "params": {
-        "name": "test-vol-12"
-      }
-    },
-    {
-      "id": "compose_001",
-      "description": "Compose operation example 1",
-      "prompt": "Manage Docker Compose stacks example 1",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project1"
-      }
-    },
-    {
-      "id": "compose_002",
-      "description": "Compose operation example 2",
-      "prompt": "Manage Docker Compose stacks example 2",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project2"
-      }
-    },
-    {
-      "id": "compose_003",
-      "description": "Compose operation example 3",
-      "prompt": "Manage Docker Compose stacks example 3",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project3"
-      }
-    },
-    {
-      "id": "compose_004",
-      "description": "Compose operation example 4",
-      "prompt": "Manage Docker Compose stacks example 4",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project4"
-      }
-    },
-    {
-      "id": "compose_005",
-      "description": "Compose operation example 5",
-      "prompt": "Manage Docker Compose stacks example 5",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project5"
-      }
-    },
-    {
-      "id": "compose_006",
-      "description": "Compose operation example 6",
-      "prompt": "Manage Docker Compose stacks example 6",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project6"
-      }
-    },
-    {
-      "id": "compose_007",
-      "description": "Compose operation example 7",
-      "prompt": "Manage Docker Compose stacks example 7",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project7"
-      }
-    },
-    {
-      "id": "compose_008",
-      "description": "Compose operation example 8",
-      "prompt": "Manage Docker Compose stacks example 8",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project8"
-      }
-    },
-    {
-      "id": "compose_009",
-      "description": "Compose operation example 9",
-      "prompt": "Manage Docker Compose stacks example 9",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project9"
-      }
-    },
-    {
-      "id": "compose_010",
-      "description": "Compose operation example 10",
-      "prompt": "Manage Docker Compose stacks example 10",
-      "tool": "docker_compose_up",
-      "params": {
-        "project_dir": "/path/to/project10"
-      }
-    },
-    {
-      "id": "system_001",
-      "description": "System operation example 1",
-      "prompt": "Check Docker system info example 1",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "system_002",
-      "description": "System operation example 2",
-      "prompt": "Check Docker system info example 2",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "system_003",
-      "description": "System operation example 3",
-      "prompt": "Check Docker system info example 3",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "system_004",
-      "description": "System operation example 4",
-      "prompt": "Check Docker system info example 4",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "system_005",
-      "description": "System operation example 5",
-      "prompt": "Check Docker system info example 5",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "system_006",
-      "description": "System operation example 6",
-      "prompt": "Check Docker system info example 6",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "system_007",
-      "description": "System operation example 7",
-      "prompt": "Check Docker system info example 7",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "system_008",
-      "description": "System operation example 8",
-      "prompt": "Check Docker system info example 8",
-      "tool": "docker_system_info",
-      "params": {}
-    },
-    {
-      "id": "workflow_001",
-      "description": "Workflow operation example 1",
-      "prompt": "Run Docker agentic workflow example 1",
-      "tool": "docker_workflow_run",
-      "params": {
-        "name": "workflow-1"
-      }
-    },
-    {
-      "id": "workflow_002",
-      "description": "Workflow operation example 2",
-      "prompt": "Run Docker agentic workflow example 2",
-      "tool": "docker_workflow_run",
-      "params": {
-        "name": "workflow-2"
-      }
-    },
-    {
-      "id": "workflow_003",
-      "description": "Workflow operation example 3",
-      "prompt": "Run Docker agentic workflow example 3",
-      "tool": "docker_workflow_run",
-      "params": {
-        "name": "workflow-3"
-      }
-    },
-    {
-      "id": "workflow_004",
-      "description": "Workflow operation example 4",
-      "prompt": "Run Docker agentic workflow example 4",
-      "tool": "docker_workflow_run",
-      "params": {
-        "name": "workflow-4"
-      }
-    },
-    {
-      "id": "workflow_005",
-      "description": "Workflow operation example 5",
-      "prompt": "Run Docker agentic workflow example 5",
-      "tool": "docker_workflow_run",
-      "params": {
-        "name": "workflow-5"
-      }
-    }
-  ],
-  "total": 100
-}
+[
+  {"id": 1, "prompt": "Is Docker running?", "tool": "get_docker_status_tool", "params": {}},
+  {"id": 2, "prompt": "Check Docker Desktop and tell me if the engine hangs", "tool": "docker_desktop_status", "params": {}},
+  {"id": 3, "prompt": "Show the Docker status as a card", "tool": "docker_desktop_status_card", "params": {}},
+  {"id": 4, "prompt": "Docker was started after you: connect again", "tool": "reconnect_docker", "params": {"params": {}}},
+  {"id": 5, "prompt": "Try to reconnect five times, two seconds apart", "tool": "reconnect_docker", "params": {"params": {"max_retries": 5, "retry_delay": 2}}},
+  {"id": 6, "prompt": "Restart Docker Desktop cleanly (all containers stop)", "tool": "docker_daemon_restart", "params": {}},
+  {"id": 7, "prompt": "Docker hangs and nothing helps: force it to recover (all containers stop)", "tool": "docker_daemon_recover", "params": {}},
+  {"id": 8, "prompt": "The Docker Desktop update fails with an elevation error", "tool": "docker_desktop_update", "params": {}},
+  {"id": 9, "prompt": "Which Docker version and how much memory does the engine have?", "tool": "get_system_info", "params": {"request": {}}},
+  {"id": 10, "prompt": "System information with disk totals", "tool": "get_system_info", "params": {"request": {"include_disk_usage": true}}},
+  {"id": 11, "prompt": "Is this engine part of a swarm?", "tool": "get_system_info", "params": {"request": {"include_swarm_info": true}}},
+  {"id": 12, "prompt": "Show the engine details as a card", "tool": "docker_system_info_card", "params": {}},
+  {"id": 13, "prompt": "What uses the disk space in Docker?", "tool": "get_disk_usage", "params": {"request": {}}},
+  {"id": 14, "prompt": "Break Docker's disk use down per object", "tool": "get_disk_usage", "params": {"request": {"detailed": true}}},
+  {"id": 15, "prompt": "Remove stopped containers, nothing else", "tool": "prune_system", "params": {"request": {"prune_containers": true, "prune_images": false, "prune_networks": false, "prune_volumes": false, "prune_build_cache": false}}},
+  {"id": 16, "prompt": "Clear only the build cache", "tool": "prune_system", "params": {"request": {"prune_containers": false, "prune_images": false, "prune_networks": false, "prune_volumes": false, "prune_build_cache": true}}},
+  {"id": 17, "prompt": "Remove networks no container uses", "tool": "prune_system", "params": {"request": {"prune_containers": false, "prune_images": false, "prune_networks": true, "prune_volumes": false, "prune_build_cache": false}}},
+  {"id": 18, "prompt": "How many seconds are 1h30m?", "tool": "parse_duration", "params": {"request": {"duration_string": "1h30m"}}},
+  {"id": 19, "prompt": "List all containers", "tool": "list_containers", "params": {"params": {"all_states": true}}},
+  {"id": 20, "prompt": "Which containers run right now?", "tool": "list_containers", "params": {"params": {"all_states": false}}},
+  {"id": 21, "prompt": "Show stopped containers", "tool": "list_containers", "params": {"params": {"all_states": true, "filters": {"status": "exited"}}}},
+  {"id": 22, "prompt": "List running containers with their labels", "tool": "list_containers", "params": {"params": {"all_states": false, "include_labels": true}}},
+  {"id": 23, "prompt": "Find containers with web in the name", "tool": "list_containers", "params": {"params": {"filters": {"name": "web"}}}},
+  {"id": 24, "prompt": "Show my containers as a card", "tool": "docker_containers_card", "params": {}},
+  {"id": 25, "prompt": "Card with running containers only", "tool": "docker_containers_card", "params": {"all_states": false}},
+  {"id": 26, "prompt": "Start an nginx named web on port 8088", "tool": "manage_container", "params": {"operation": "create", "image": "nginx:alpine", "name": "web", "ports": {"80/tcp": 8088}}},
+  {"id": 27, "prompt": "Create a Redis that restarts by itself and keeps its data in the volume redis-data", "tool": "manage_container", "params": {"operation": "create", "image": "redis:7-alpine", "name": "cache", "volumes": ["redis-data:/data"], "restart_policy": "unless-stopped"}},
+  {"id": 28, "prompt": "Create a PostgreSQL container in the network backend", "tool": "manage_container", "params": {"operation": "create", "image": "postgres:17", "name": "db", "network": "backend", "environment": {"POSTGRES_PASSWORD": "choose-one"}}},
+  {"id": 29, "prompt": "Create the container but do not start it", "tool": "manage_container", "params": {"operation": "create", "image": "alpine:latest", "name": "later", "command": ["sleep", "600"], "start": false}},
+  {"id": 30, "prompt": "Start web", "tool": "manage_container", "params": {"operation": "start", "container_id": "web"}},
+  {"id": 31, "prompt": "Stop web", "tool": "manage_container", "params": {"operation": "stop", "container_id": "web"}},
+  {"id": 32, "prompt": "Give db 60 seconds to shut down, then stop it", "tool": "manage_container", "params": {"operation": "stop", "container_id": "db", "timeout": 60}},
+  {"id": 33, "prompt": "Restart web", "tool": "manage_container", "params": {"operation": "restart", "container_id": "web"}},
+  {"id": 34, "prompt": "Pause worker for a moment", "tool": "manage_container", "params": {"operation": "pause", "container_id": "worker"}},
+  {"id": 35, "prompt": "Let worker continue", "tool": "manage_container", "params": {"operation": "unpause", "container_id": "worker"}},
+  {"id": 36, "prompt": "Remove the stopped container web", "tool": "manage_container", "params": {"operation": "remove", "container_id": "web"}},
+  {"id": 37, "prompt": "Remove web even though it runs", "tool": "manage_container", "params": {"operation": "remove", "container_id": "web", "force": true}},
+  {"id": 38, "prompt": "How is web configured?", "tool": "inspect_container", "params": {"container_id": "web"}},
+  {"id": 39, "prompt": "Show web's configuration including its environment variables", "tool": "inspect_container", "params": {"container_id": "web", "show_environment": true}},
+  {"id": 40, "prompt": "How much CPU and memory does web use?", "tool": "get_container_stats", "params": {"container_id": "web"}},
+  {"id": 41, "prompt": "Does web have a memory limit?", "tool": "get_container_resources", "params": {"container_id": "web"}},
+  {"id": 42, "prompt": "Why does web keep restarting?", "tool": "container_analyze", "params": {"container_id": "web"}},
+  {"id": 43, "prompt": "Analyze db with the last 500 log lines", "tool": "container_analyze", "params": {"container_id": "db", "log_tail": 500}},
+  {"id": 44, "prompt": "Show the last 50 log lines of web", "tool": "get_container_logs", "params": {"params": {"container_id": "web", "tail": 50}}},
+  {"id": 45, "prompt": "What did web log in the last 10 minutes?", "tool": "get_container_logs", "params": {"params": {"container_id": "web", "since": "10m"}}},
+  {"id": 46, "prompt": "Only the error output of web, with timestamps", "tool": "get_container_logs", "params": {"params": {"container_id": "web", "stream_type": "stderr", "timestamps": true}}},
+  {"id": 47, "prompt": "Which processes run in web?", "tool": "execute_in_container", "params": {"container_id": "web", "command": "ps aux"}},
+  {"id": 48, "prompt": "Test the nginx configuration in web", "tool": "execute_in_container", "params": {"container_id": "web", "command": ["nginx", "-t"]}},
+  {"id": 49, "prompt": "List the files in /data of cache", "tool": "execute_in_container", "params": {"container_id": "cache", "command": "ls -la /data", "workdir": "/data"}},
+  {"id": 50, "prompt": "Run the migration in api, it can take five minutes", "tool": "execute_in_container", "params": {"container_id": "api", "command": "python manage.py migrate", "timeout": 300}},
+  {"id": 51, "prompt": "Run a command in api with DEBUG set", "tool": "execute_in_container", "params": {"container_id": "api", "command": "env", "environment": {"DEBUG": "1"}}},
+  {"id": 52, "prompt": "Who am I when I run as www-data in web?", "tool": "execute_in_container", "params": {"container_id": "web", "command": "id", "user": "www-data"}},
+  {"id": 53, "prompt": "List my images", "tool": "list_images", "params": {}},
+  {"id": 54, "prompt": "Which nginx images do I have?", "tool": "list_images", "params": {"name": "nginx"}},
+  {"id": 55, "prompt": "Show untagged images", "tool": "list_images", "params": {"filters": {"dangling": "true"}}},
+  {"id": 56, "prompt": "Show my images as a card", "tool": "docker_images_card", "params": {}},
+  {"id": 57, "prompt": "Card with the first 30 images", "tool": "docker_images_card", "params": {"limit": 30}},
+  {"id": 58, "prompt": "Update my local nginx:alpine", "tool": "pull_image", "params": {"repository": "nginx", "tag": "alpine"}},
+  {"id": 59, "prompt": "Pull redis from GitHub's registry path", "tool": "pull_image", "params": {"repository": "ghcr.io/example/redis", "tag": "7"}},
+  {"id": 60, "prompt": "Build the image in C:/src/app as app:dev", "tool": "build_image", "params": {"path": "C:/src/app", "tag": "app:dev"}},
+  {"id": 61, "prompt": "Build only the test stage, without cache", "tool": "build_image", "params": {"path": "C:/src/app", "tag": "app:test", "target": "test", "no_cache": true}},
+  {"id": 62, "prompt": "Build with VERSION=2 from Dockerfile.prod", "tool": "build_image", "params": {"path": "C:/src/app", "tag": "app:2", "dockerfile": "Dockerfile.prod", "build_args": {"VERSION": "2"}}},
+  {"id": 63, "prompt": "Tag app:dev for my registry", "tool": "tag_image", "params": {"image_id": "app:dev", "repository": "registry.example.com/app", "tag": "1.0"}},
+  {"id": 64, "prompt": "Push the 1.0 image to my registry", "tool": "push_image", "params": {"repository": "registry.example.com/app", "tag": "1.0"}},
+  {"id": 65, "prompt": "How was alpine:latest built?", "tool": "get_image_history", "params": {"image_id": "alpine:latest"}},
+  {"id": 66, "prompt": "What changed between nginx 1.27 and 1.28?", "tool": "image_compare", "params": {"image_a": "nginx:1.27", "image_b": "nginx:1.28"}},
+  {"id": 67, "prompt": "Search Docker Hub for grafana", "tool": "search_images", "params": {"term": "grafana", "limit": 10}},
+  {"id": 68, "prompt": "Only official images for python", "tool": "search_images", "params": {"term": "python", "filters": {"is-official": "true"}}},
+  {"id": 69, "prompt": "Which untagged images could go? Do not remove anything", "tool": "prune_images", "params": {"dry_run": true}},
+  {"id": 70, "prompt": "Remove the untagged images", "tool": "prune_images", "params": {}},
+  {"id": 71, "prompt": "List my volumes", "tool": "list_volumes", "params": {}},
+  {"id": 72, "prompt": "Which volumes does no container use?", "tool": "list_volumes", "params": {"dangling": true}},
+  {"id": 73, "prompt": "Create a volume named pgdata", "tool": "create_volume", "params": {"name": "pgdata"}},
+  {"id": 74, "prompt": "Create the volume cache with the label env=dev", "tool": "create_volume", "params": {"name": "cache", "labels": {"env": "dev"}}},
+  {"id": 75, "prompt": "Show details of pgdata", "tool": "inspect_volume", "params": {"name": "pgdata"}},
+  {"id": 76, "prompt": "How big is pgdata?", "tool": "inspect_volume", "params": {"name": "pgdata", "size": true}},
+  {"id": 77, "prompt": "Delete the volume cache and its data", "tool": "remove_volume", "params": {"name": "cache"}},
+  {"id": 78, "prompt": "Which volumes would a cleanup remove? Only show them", "tool": "prune_volumes", "params": {"dry_run": true}},
+  {"id": 79, "prompt": "List the networks", "tool": "list_networks", "params": {"params": {}}},
+  {"id": 80, "prompt": "Only bridge networks", "tool": "list_networks", "params": {"params": {"driver": "bridge"}}},
+  {"id": 81, "prompt": "Create a network named backend", "tool": "create_network", "params": {"params": {"name": "backend"}}},
+  {"id": 82, "prompt": "Create a network without internet access", "tool": "create_network", "params": {"params": {"name": "closed", "internal": true}}},
+  {"id": 83, "prompt": "Which containers are in backend?", "tool": "inspect_network", "params": {"params": "backend"}},
+  {"id": 84, "prompt": "Connect web to backend", "tool": "connect_container_to_network", "params": {"params": {"network": "backend", "container": "web"}}},
+  {"id": 85, "prompt": "Connect db to backend, reachable as database", "tool": "connect_container_to_network", "params": {"params": {"network": "backend", "container": "db", "aliases": ["database"]}}},
+  {"id": 86, "prompt": "Take web out of backend", "tool": "disconnect_container_from_network", "params": {"params": {"network": "backend", "container": "web"}}},
+  {"id": 87, "prompt": "Remove the network backend", "tool": "remove_network", "params": {"network_id": "backend"}},
+  {"id": 88, "prompt": "Which compose projects run?", "tool": "compose_operations", "params": {"operation": "list"}},
+  {"id": 89, "prompt": "Show all compose projects, stopped ones too", "tool": "compose_operations", "params": {"operation": "list", "all_projects": true}},
+  {"id": 90, "prompt": "Start the stack in C:/src/shop", "tool": "compose_operations", "params": {"operation": "up", "project_dir": "C:/src/shop"}},
+  {"id": 91, "prompt": "Rebuild and start the shop stack", "tool": "compose_operations", "params": {"operation": "up", "project_dir": "C:/src/shop", "build": true}},
+  {"id": 92, "prompt": "State of the services in shop", "tool": "compose_operations", "params": {"operation": "ps", "project": "shop"}},
+  {"id": 93, "prompt": "Last 200 log lines of api in shop", "tool": "compose_operations", "params": {"operation": "logs", "project": "shop", "services": "api", "tail": 200}},
+  {"id": 94, "prompt": "Is the compose file in C:/src/shop valid?", "tool": "compose_operations", "params": {"operation": "config", "project_dir": "C:/src/shop"}},
+  {"id": 95, "prompt": "Stop shop and keep its data", "tool": "compose_operations", "params": {"operation": "down", "project": "shop"}},
+  {"id": 96, "prompt": "Deploy C:/src/shop and check that every service is healthy", "tool": "agentic_workflow", "params": {"operation": "deploy_compose", "project": "shop", "project_dir": "C:/src/shop"}},
+  {"id": 97, "prompt": "What is wrong with the shop stack?", "tool": "agentic_workflow", "params": {"operation": "diagnose", "project": "shop"}},
+  {"id": 98, "prompt": "Save nginx:alpine to a file", "tool": "docker_backup", "params": {"operation": "save_image", "image": "nginx:alpine", "output_path": "C:/backups/nginx.tar"}},
+  {"id": 99, "prompt": "Back up the volume pgdata", "tool": "docker_backup", "params": {"operation": "backup_volume", "volume": "pgdata", "output_path": "C:/backups/pgdata.tar.gz"}},
+  {"id": 100, "prompt": "Put the backup back into pgdata", "tool": "docker_backup", "params": {"operation": "restore_volume", "volume": "pgdata", "input_path": "C:/backups/pgdata.tar.gz"}},
+  {"id": 101, "prompt": "Which GPUs can Docker use?", "tool": "list_gpus", "params": {"request": {}}},
+  {"id": 102, "prompt": "How warm is GPU 0?", "tool": "get_gpu_info", "params": {"request": {"gpu_id": "0"}}},
+  {"id": 103, "prompt": "Which GPUs can the container trainer use?", "tool": "get_container_gpu_info", "params": {"container_id": "trainer"}},
+  {"id": 104, "prompt": "Watch the GPU for 10 seconds", "tool": "monitor_gpu_usage", "params": {"request": {"interval": 1, "duration": 10}}},
+  {"id": 105, "prompt": "Start a CUDA container on GPU 0 and show nvidia-smi", "tool": "create_gpu_container", "params": {"image": "nvidia/cuda:12.4.1-base-ubuntu22.04", "command": "nvidia-smi", "gpu_ids": ["0"]}},
+  {"id": 106, "prompt": "Plan how to move web to a new image without downtime", "tool": "agentic_container_workflow", "params": {"workflow_prompt": "Replace web with a new image version without downtime", "available_tools": ["pull_image", "manage_container", "inspect_container"]}}
+]
