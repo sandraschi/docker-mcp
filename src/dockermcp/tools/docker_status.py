@@ -7,11 +7,12 @@ and related services.
 
 from typing import Any
 
+from dockermcp.annotations import READ_ONLY
 from dockermcp.docker_context import get_docker_status
 from dockermcp.mcp_instance import mcp
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_docker_status_tool() -> dict[str, Any]:
     """
     Get the current status of the Docker daemon and related services.

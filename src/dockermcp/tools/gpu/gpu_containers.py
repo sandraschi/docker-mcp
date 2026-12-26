@@ -11,6 +11,7 @@ from typing import Any
 import docker
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from dockermcp.annotations import READ_ONLY, WRITE
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
 
@@ -142,8 +143,14 @@ class GPUContainerManager:
             # Get GPU device information
             gpu_info = {}
 
-            # Check if container has GPU access
-            if container.attrs.get("HostConfig", {}).get("Runtime") == "nvidia":
+            # Check if container has GPU access: --gpus (device requests) or the nvidia runtime
+            host_config = container.attrs.get("HostConfig") or {}
+            gpu_requests = [
+                request
+                for request in host_config.get("DeviceRequests") or []
+                if any("gpu" in capabilities for capabilities in request.get("Capabilities") or [])
+            ]
+            if gpu_requests or host_config.get("Runtime") == "nvidia":
                 # Get GPU IDs from environment
                 env_vars = {}
                 if "Config" in container.attrs and "Env" in container.attrs["Config"]:
@@ -151,7 +158,8 @@ class GPUContainerManager:
                         k: v for k, v in (var.split("=", 1) for var in container.attrs["Config"]["Env"] if "=" in var)
                     }
 
-                gpu_ids = env_vars.get("NVIDIA_VISIBLE_DEVICES", "all")
+                requested = [gpu_id for request in gpu_requests for gpu_id in request.get("DeviceIDs") or []]
+                gpu_ids = ",".join(requested) or env_vars.get("NVIDIA_VISIBLE_DEVICES", "all")
                 if gpu_ids.lower() == "all":
                     gpu_ids = [gpu.id for gpu in self.gpu_manager.get_gpu_devices()]
                 else:
@@ -182,7 +190,7 @@ class GPUContainerManager:
 gpu_container_manager = GPUContainerManager()
 
 
-@mcp.tool
+@mcp.tool(annotations=WRITE)
 async def create_gpu_container(
     image: str,
     command: str | None = None,
@@ -306,7 +314,7 @@ async def create_gpu_container(
         return {"status": "error", "error": error_msg}
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 async def get_container_gpu_info(container_id: str) -> dict[str, Any]:
     """
     Get GPU information for a running container.

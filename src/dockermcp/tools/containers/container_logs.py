@@ -8,8 +8,8 @@ standards for tool registration and error handling.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+import asyncio
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -18,6 +18,7 @@ from docker.errors import APIError, DockerException, NotFound
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field, field_validator
 
+from dockermcp.annotations import READ_ONLY
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
 
@@ -37,12 +38,20 @@ class ContainerLogsRequest(BaseModel):
 
     container_id: str = Field(..., description="ID or name of the container")
     follow: bool = Field(False, description="Follow log output (like tail -f)")
-    tail: str = Field("100", description="Number of lines to show from the end (e.g., '100', 'all')")
+    tail: int | str = Field("100", description="Number of lines to show from the end (e.g., '100', 'all')")
     since: str | None = Field(None, description="Show logs since this timestamp (ISO 8601) or relative (e.g., 5m, 2h)")
     until: str | None = Field(None, description="Show logs before this timestamp (ISO 8601) or relative time")
     timestamps: bool = Field(False, description="Include timestamps in the log output")
     stream_type: str = Field("all", description="Which log streams to include (stdout, stderr, or all)")
-    timeout: int = Field(60, ge=1, le=3600, description="Timeout in seconds for the log stream (1-3600)")
+    timeout: int = Field(60, ge=1, le=3600, description="How long to follow, in seconds (follow only, 1-3600)")
+
+    @field_validator("tail")
+    @classmethod
+    def validate_tail(cls, v: int | str) -> int | str:
+        """Accept a line count or "all"."""
+        if str(v).strip() != "all" and not str(v).strip().isdigit():
+            raise ValueError(f"Invalid tail: {v}. Must be a number of lines or 'all'")
+        return v
 
     @field_validator("stream_type")
     @classmethod
@@ -55,6 +64,24 @@ class ContainerLogsRequest(BaseModel):
             raise ValueError(f"Invalid stream_type: {v}. Must be one of: {', '.join(valid_types)}") from None
 
 
+def _tail_value(tail: int | str) -> int | str:
+    """Docker SDK wants an int or 'all'; it silently treats a numeric string as 'all'."""
+    return int(tail) if str(tail).strip().isdigit() else "all"
+
+
+def _point_in_time(value: str | None) -> datetime | None:
+    """Turn '5m', '1h30m' or an ISO 8601 timestamp into the naive UTC datetime the Docker SDK wants."""
+    if not value or value == "now":
+        return None
+    from dockermcp.tools.system.system_management import parse_duration_string
+
+    try:
+        return datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=parse_duration_string(value))
+    except ValueError:
+        moment = datetime.fromisoformat(value)
+        return moment.astimezone(UTC).replace(tzinfo=None) if moment.tzinfo else moment
+
+
 class LogEntry(BaseModel):
     """A single log entry with timestamp and stream information."""
 
@@ -63,7 +90,7 @@ class LogEntry(BaseModel):
     line: str
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 async def get_container_logs(params: ContainerLogsRequest) -> ContainerLogsResponse:
     """
     Retrieve logs from a Docker container with various filtering options.
@@ -98,11 +125,10 @@ async def get_container_logs(params: ContainerLogsRequest) -> ContainerLogsRespo
             "stdout": params.stream_type in [LogStreamType.STDOUT, LogStreamType.ALL],
             "stderr": params.stream_type in [LogStreamType.STDERR, LogStreamType.ALL],
             "follow": params.follow,
-            "tail": params.tail,
-            "since": params.since,
-            "until": params.until,
-            "timestamps": params.timestamps,
-            "stream": params.follow,  # Return a generator if following
+            "tail": _tail_value(params.tail),
+            "since": _point_in_time(params.since),
+            "until": _point_in_time(params.until),
+            "timestamps": True,  # for the entries' own timestamp field
         }
 
         # Clean up None values
@@ -111,14 +137,8 @@ async def get_container_logs(params: ContainerLogsRequest) -> ContainerLogsRespo
         # Get logs
         if params.follow:
             # For following logs, collect logs for a limited time
-            logs = []
-            try:
-                async for log_entry in _stream_logs(container, log_params, params.timeout):
-                    logs.append(log_entry)
-                    if len(logs) >= 1000:  # Safety limit
-                        break
-            except TimeoutError:
-                logger.info(f"Log stream timed out after {params.timeout} seconds")
+            raw_logs = await _follow_logs(container, log_params, params.timeout)
+            logs = _log_entries(raw_logs, params)
 
             return ContainerLogsResponse.success(
                 container_id=params.container_id, logs=logs, message=f"Collected {len(logs)} log entries"
@@ -126,16 +146,8 @@ async def get_container_logs(params: ContainerLogsRequest) -> ContainerLogsRespo
         else:
             # For one-time log retrieval
             try:
-                raw_logs = container.logs(**log_params).decode("utf-8", errors="replace")
-                logs = [
-                    {
-                        "timestamp": datetime.utcnow().isoformat() + "Z",
-                        "stream": params.stream_type if params.stream_type != "all" else "stdout",
-                        "line": line,
-                    }
-                    for line in raw_logs.splitlines()
-                    if line.strip()
-                ]
+                raw_logs = await asyncio.to_thread(container.logs, **log_params)
+                logs = _log_entries(raw_logs, params)
 
                 return ContainerLogsResponse.success(
                     container_id=params.container_id, logs=logs, message=f"Retrieved {len(logs)} log entries"
@@ -157,54 +169,38 @@ async def get_container_logs(params: ContainerLogsRequest) -> ContainerLogsRespo
         )
 
 
-async def _stream_logs(container, log_params: dict[str, Any], timeout: int) -> AsyncGenerator[dict[str, str], None]:
+def _log_entries(raw_logs: bytes, params: ContainerLogsRequest) -> list[dict[str, str]]:
+    """Split Docker's "<timestamp> <text>" lines into entries.
+
+    With stream_type "all" Docker mixes both streams, so the entries say "all" too.
     """
-    Stream logs from a container with a timeout.
+    entries = []
+    for raw_line in raw_logs.decode("utf-8", errors="replace").splitlines():
+        timestamp, _, text = raw_line.partition(" ")
+        if text.strip():
+            line = raw_line if params.timestamps else text
+            entries.append({"timestamp": timestamp, "stream": params.stream_type, "line": line})
+    return entries
 
-    Args:
-        container: Docker container object
-        log_params: Parameters for the logs() method
-        timeout: Timeout in seconds
 
-    Yields:
-        Log entries as they arrive
-    """
-    try:
-        # Start streaming logs
-        log_stream = container.logs(**log_params, stream=True)
-        start_time = datetime.now(UTC)
+async def _follow_logs(container: Any, log_params: dict[str, Any], timeout: int) -> bytes:
+    """Collect log output until the container stops, 1000 chunks arrived, or the time is up."""
+    stream = container.logs(**log_params, stream=True)
+    chunks: list[bytes] = []
 
-        for log_chunk in log_stream:
-            # Check for timeout
-            if (datetime.now(UTC) - start_time).total_seconds() > timeout:
-                logger.warning(f"Log stream timed out after {timeout} seconds")
+    def read() -> None:
+        for chunk in stream:
+            chunks.append(chunk)
+            if len(chunks) >= 1000:
                 break
 
-            try:
-                # Parse the log line (Docker's log format)
-                if len(log_chunk) > 8:
-                    stream_type = {1: "stdout", 2: "stderr"}.get(log_chunk[0], "unknown")
-                    log_line = log_chunk[8:].decode("utf-8", errors="replace").strip()
-
-                    if log_line:  # Skip empty lines
-                        yield {
-                            "timestamp": datetime.utcnow().isoformat() + "Z",
-                            "stream": stream_type,
-                            "line": log_line,
-                        }
-            except Exception as e:
-                logger.error(f"Error parsing log chunk: {e!s}", exc_info=True)
-
-    except Exception as e:
-        logger.error(f"Error in log stream: {e!s}", exc_info=True)
-        raise
+    try:
+        await asyncio.wait_for(asyncio.to_thread(read), timeout=timeout)
+    except TimeoutError:
+        logger.info(f"Stopped following after {timeout} seconds")
     finally:
-        # Ensure the log stream is properly closed
-        if "log_stream" in locals():
-            try:
-                log_stream.close()
-            except Exception as e:
-                logger.warning(f"Error closing log stream: {e!s}")
+        stream.close()  # also ends the reading thread
+    return b"".join(chunks)
 
 
 # Register the tool with MCP

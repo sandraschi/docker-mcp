@@ -5,7 +5,7 @@ This module provides tools for managing NVIDIA GPU resources in Docker container
 """
 
 import asyncio
-import json
+import csv
 import shutil
 import subprocess
 from datetime import datetime, timedelta
@@ -15,6 +15,7 @@ from typing import Any
 import docker
 from pydantic import BaseModel, Field
 
+from dockermcp.annotations import READ_ONLY
 from dockermcp.mcp_instance import mcp
 
 from ...logging_config import logger
@@ -74,6 +75,8 @@ class GPUArchitecture(StrEnum):
     """NVIDIA GPU architecture types."""
 
     TESLA = "Tesla"
+    BLACKWELL = "Blackwell"
+    ADA_LOVELACE = "Ada Lovelace"
     AMPERE = "Ampere"
     TURING = "Turing"
     VOLTA = "Volta"
@@ -160,32 +163,39 @@ class GPUManager:
             logger.info("nvidia-smi not found. GPU monitoring will be disabled.")
             return False
 
-    def _get_gpu_info_nvidia_smi(self) -> dict[str, Any]:
-        """Get GPU information using nvidia-smi."""
+    def _get_gpu_info_nvidia_smi(self) -> list[dict[str, str]]:
+        """Get GPU information using nvidia-smi (which offers CSV, not JSON)."""
         if not self._nvidia_smi_available:
-            return {}
+            return []
 
+        fields = [
+            "index",
+            "name",
+            "memory.total",
+            "memory.used",
+            "memory.free",
+            "utilization.gpu",
+            "utilization.memory",
+            "temperature.gpu",
+            "power.draw",
+            "power.limit",
+            "driver_version",
+            "pci.bus_id",
+            "uuid",
+        ]
         try:
-            # Get basic GPU info
             result = subprocess.run(
-                [
-                    self._nvidia_smi_bin,
-                    "--query-gpu=index,name,memory.total,memory.used,memory.free,"
-                    "utilization.gpu,utilization.memory,temperature.gpu,power.draw,"
-                    "power.limit,driver_version,pci.bus_id,uuid",
-                    "--format=json",
-                ],
+                [self._nvidia_smi_bin, f"--query-gpu={','.join(fields)}", "--format=csv,noheader"],
                 check=True,
                 capture_output=True,
                 text=True,
+                timeout=15,
             )
-
-            gpu_data = json.loads(result.stdout)
-            return gpu_data.get("gpu", [])
-
-        except (subprocess.SubprocessError, json.JSONDecodeError) as e:
-            logger.debug(f"Failed to get GPU info from nvidia-smi: {e!s}")
-            return {}
+        except (subprocess.SubprocessError, OSError) as e:
+            logger.warning(f"Failed to get GPU info from nvidia-smi: {e!s}")
+            return []
+        rows = csv.reader(result.stdout.splitlines(), skipinitialspace=True)
+        return [dict(zip(fields, row, strict=True)) for row in rows if len(row) == len(fields)]
 
     def get_gpu_devices(self, refresh: bool = False) -> list[GPUDevice]:
         """Get information about available GPU devices."""
@@ -217,7 +227,7 @@ class GPUManager:
                 # Parse numeric values
                 def parse_int(value: str) -> int:
                     try:
-                        return int(float(value))
+                        return int(float(value.replace("%", "").strip()))
                     except (ValueError, TypeError, AttributeError):
                         return 0
 
@@ -233,9 +243,13 @@ class GPUManager:
                 # Determine architecture from GPU name
                 def get_architecture(gpu_name: str) -> GPUArchitecture:
                     gpu_name = (gpu_name or "").lower()
-                    if any(arch in gpu_name for arch in ["a100", "a30", "a40"]):
+                    if "rtx 50" in gpu_name:
+                        return GPUArchitecture.BLACKWELL
+                    elif "rtx 40" in gpu_name:
+                        return GPUArchitecture.ADA_LOVELACE
+                    elif any(arch in gpu_name for arch in ["a100", "a30", "a40", "rtx 30"]):
                         return GPUArchitecture.AMPERE
-                    elif any(arch in gpu_name for arch in ["t4", "rtx 20", "rtx 30"]):
+                    elif any(arch in gpu_name for arch in ["t4", "rtx 20"]):
                         return GPUArchitecture.TURING
                     elif any(arch in gpu_name for arch in ["v100"]):
                         return GPUArchitecture.VOLTA
@@ -277,7 +291,7 @@ class GPUManager:
 
     def get_gpu_stats(self) -> GPUStats:
         """Get current GPU statistics."""
-        devices = self.get_gpu_devices()
+        devices = self.get_gpu_devices(refresh=True)
 
         total_memory = sum(device.memory_total for device in devices)
         used_memory = sum(device.memory_used for device in devices)
@@ -312,7 +326,7 @@ class GPUManager:
 gpu_manager = GPUManager()
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def list_gpus(request: ListGPUsRequest) -> dict[str, Any]:
     """
     List all available NVIDIA GPUs and their current status.
@@ -400,7 +414,7 @@ async def list_gpus(request: ListGPUsRequest) -> dict[str, Any]:
         }
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_gpu_info(request: GetGPUInfoRequest) -> dict[str, Any]:
     """
     Get detailed information about a specific GPU.
@@ -496,7 +510,7 @@ class MonitorGPUUsageResponse(BaseModel):
     sample_count: int = Field(..., description="Total number of samples collected")
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def monitor_gpu_usage(request: MonitorGPUUsageRequest) -> dict[str, Any]:
     """
     Monitor GPU usage in real-time for a specified duration.

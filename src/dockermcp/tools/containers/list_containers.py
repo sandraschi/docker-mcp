@@ -13,6 +13,7 @@ from typing import Any
 from docker.errors import DockerException
 from pydantic import BaseModel, ConfigDict, Field
 
+from dockermcp.annotations import READ_ONLY
 from dockermcp.docker_context import check_docker_available, docker_client
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
@@ -144,9 +145,10 @@ class ListContainersParams(BaseModel):
 
     all_states: bool = Field(True, description="If True, include stopped containers")
     filters: dict[str, str] | None = Field(None, description="Dictionary of filter key-value pairs")
+    include_labels: bool = Field(False, description="Include every label. They make the answer several times longer")
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def list_containers(params: ListContainersParams) -> dict[str, Any]:
     """
@@ -186,6 +188,8 @@ async def list_containers(params: ListContainersParams) -> dict[str, Any]:
 
         containers = client.containers.list(all=params.all_states, filters=filters)
         container_list = [container_row(container) for container in containers]
+        if not params.include_labels:
+            container_list = [{**row, "labels": {}} for row in container_list]
         return {"status": "success", "message": f"Found {len(container_list)} containers", "containers": container_list}
 
     except DockerException as e:

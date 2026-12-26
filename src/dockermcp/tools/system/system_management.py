@@ -13,6 +13,7 @@ from typing import Any
 from docker.errors import DockerException
 from pydantic import BaseModel, ConfigDict, Field
 
+from dockermcp.annotations import DESTRUCTIVE, READ_ONLY
 from dockermcp.docker_context import check_docker_available, docker_client
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
@@ -129,20 +130,13 @@ def format_bytes(size_bytes: int) -> str:
 
 
 def parse_duration_string(duration_str: str) -> int:
-    """Parse duration string into seconds."""
+    """Parse a duration such as "24h", "30m", "2d" or "1h30m" into seconds."""
     duration_str = duration_str.strip().lower()
-
-    # Match pattern like "24h", "30m", "2d", etc.
-    match = re.match(r"^(\d+)([smhdw])$", duration_str)
-    if not match:
+    if not re.fullmatch(r"(\d+[smhdw])+", duration_str):
         raise ValueError(f"Invalid duration format: {duration_str}")
 
-    value, unit = match.groups()
-    value = int(value)
-
     multipliers = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
-
-    return value * multipliers[unit]
+    return sum(int(value) * multipliers[unit] for value, unit in re.findall(r"(\d+)([smhdw])", duration_str))
 
 
 # ============================================================================
@@ -150,7 +144,7 @@ def parse_duration_string(duration_str: str) -> int:
 # ============================================================================
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def get_system_info(request: SystemInfoRequest) -> SystemInfoResponse:
     """
@@ -192,11 +186,14 @@ async def get_system_info(request: SystemInfoRequest) -> SystemInfoResponse:
         if request.include_disk_usage:
             try:
                 df_info = client.df()
+                volumes = [volume.get("UsageData") or {} for volume in df_info.get("Volumes") or []]
+                # Totals only; get_disk_usage has the details.
                 system_data["disk_usage"] = {
-                    "containers_size": df_info.get("Containers", []),
-                    "images_size": df_info.get("Images", []),
-                    "volumes_size": df_info.get("Volumes", []),
-                    "build_cache_size": df_info.get("BuildCache", []),
+                    "containers_size": sum(item.get("SizeRw") or 0 for item in df_info.get("Containers") or []),
+                    "images_size": df_info.get("LayersSize")
+                    or sum(item.get("Size") or 0 for item in df_info.get("Images") or []),
+                    "volumes_size": sum(max(usage.get("Size") or 0, 0) for usage in volumes),
+                    "build_cache_size": sum(item.get("Size") or 0 for item in df_info.get("BuildCache") or []),
                 }
             except Exception as e:
                 logger.warning(f"Could not get disk usage: {e}")
@@ -223,7 +220,7 @@ async def get_system_info(request: SystemInfoRequest) -> SystemInfoResponse:
         return SystemInfoResponse(status="error", error=error_msg)
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 @check_docker_available
 async def get_disk_usage(request: DiskUsageRequest) -> DiskUsageResponse:
     """
@@ -344,7 +341,7 @@ async def get_disk_usage(request: DiskUsageRequest) -> DiskUsageResponse:
         return DiskUsageResponse(status="error", error=error_msg)
 
 
-@mcp.tool
+@mcp.tool(annotations=DESTRUCTIVE)
 @check_docker_available
 async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
     """
@@ -373,7 +370,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
         if request.prune_containers:
             try:
                 result = client.containers.prune()
-                pruned_data["containers_pruned"] = result.get("ContainersDeleted", [])
+                pruned_data["containers_pruned"] = result.get("ContainersDeleted") or []
                 pruned_data["total_space_reclaimed"] += result.get("SpaceReclaimed", 0)
                 logger.info(f"Pruned {len(pruned_data['containers_pruned'])} containers")
             except Exception as e:
@@ -383,7 +380,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
         if request.prune_images:
             try:
                 result = client.images.prune(filters={"dangling": True})
-                pruned_data["images_pruned"] = result.get("ImagesDeleted", [])
+                pruned_data["images_pruned"] = result.get("ImagesDeleted") or []
                 pruned_data["total_space_reclaimed"] += result.get("SpaceReclaimed", 0)
                 logger.info(f"Pruned {len(pruned_data['images_pruned'])} images")
             except Exception as e:
@@ -393,7 +390,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
         if request.prune_networks:
             try:
                 result = client.networks.prune()
-                pruned_data["networks_pruned"] = result.get("NetworksDeleted", [])
+                pruned_data["networks_pruned"] = result.get("NetworksDeleted") or []
                 logger.info(f"Pruned {len(pruned_data['networks_pruned'])} networks")
             except Exception as e:
                 logger.warning(f"Failed to prune networks: {e}")
@@ -402,7 +399,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
         if request.prune_volumes:
             try:
                 result = client.volumes.prune()
-                pruned_data["volumes_pruned"] = result.get("VolumesDeleted", [])
+                pruned_data["volumes_pruned"] = result.get("VolumesDeleted") or []
                 pruned_data["total_space_reclaimed"] += result.get("SpaceReclaimed", 0)
                 logger.info(f"Pruned {len(pruned_data['volumes_pruned'])} volumes")
             except Exception as e:
@@ -413,7 +410,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
             try:
                 # Build cache pruning via low-level API
                 result = client.api.prune_builds()
-                pruned_data["build_cache_pruned"] = result.get("CachesDeleted", [])
+                pruned_data["build_cache_pruned"] = result.get("CachesDeleted") or []
                 pruned_data["total_space_reclaimed"] += result.get("SpaceReclaimed", 0)
                 logger.info("Pruned build cache")
             except Exception as e:
@@ -434,7 +431,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
         return PruneSystemResponse(status="error", error=error_msg)
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 async def parse_duration(request: ParseDurationRequest) -> ParseDurationResponse:
     """
     Parse a duration string into seconds.

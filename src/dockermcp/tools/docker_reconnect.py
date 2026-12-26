@@ -10,6 +10,7 @@ import logging
 
 from pydantic import BaseModel, Field
 
+from dockermcp.annotations import READ_ONLY
 from dockermcp.docker_context import docker_available, retry_docker_connection
 from dockermcp.mcp_instance import mcp
 from dockermcp.tools import ToolResponse
@@ -32,7 +33,7 @@ class ReconnectDockerResponse(BaseModel):
     docker_available: bool = Field(..., description="Whether Docker is now available")
 
 
-@mcp.tool
+@mcp.tool(annotations=READ_ONLY)
 async def reconnect_docker(params: ReconnectDockerParams) -> ToolResponse[ReconnectDockerResponse]:
     """
     Attempt to reconnect to the Docker daemon.

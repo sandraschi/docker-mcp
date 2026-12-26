@@ -9,6 +9,7 @@ FastMCP 2.12+ standards for tool registration and error handling.
 from __future__ import annotations
 
 import asyncio
+import shlex
 from collections.abc import AsyncGenerator
 from datetime import datetime
 from enum import StrEnum
@@ -18,6 +19,7 @@ import docker
 from docker.errors import APIError, DockerException, NotFound
 from pydantic import Field
 
+from dockermcp.annotations import DESTRUCTIVE
 from dockermcp.logging_config import logger
 from dockermcp.mcp_instance import mcp
 
@@ -39,7 +41,7 @@ class ExecUser(StrEnum):
     CONTAINER_DEFAULT = ""
 
 
-@mcp.tool
+@mcp.tool(annotations=DESTRUCTIVE)
 async def execute_in_container(
     container_id: Annotated[str, Field(description="ID or name of the container")],
     command: Annotated[str | list[str], Field(description="Command to execute (string or list of arguments)")],
@@ -50,7 +52,9 @@ async def execute_in_container(
     environment: Annotated[dict[str, str] | None, Field(description="Environment variables for the command")] = None,
     privileged: Annotated[bool, Field(description="Run with extended privileges (use with caution)")] = False,
     tty: Annotated[bool, Field(description="Allocate a pseudo-TTY (required for interactive commands)")] = False,
-    stream: Annotated[bool, Field(description="Stream command output in real-time")] = False,
+    stream: Annotated[
+        bool, Field(description="Accepted for compatibility: the output always arrives when the command ends")
+    ] = False,
     stream_type: Annotated[str, Field(description="Which streams to capture (stdout, stderr, or both)")] = "both",
     detach: Annotated[bool, Field(description="Run command in background (returns immediately)")] = False,
     stdin: Annotated[bool, Field(description="Open stdin for the command (required for interactive input)")] = False,
@@ -59,8 +63,9 @@ async def execute_in_container(
     """
     Execute a command in a running Docker container.
 
-    This function provides a flexible interface for executing commands in containers
-    with support for both synchronous and streaming execution modes.
+    The command runs without a shell. For pipes, variables or redirection use
+    command=["sh", "-c", "..."]. If it exceeds the timeout the tool returns an error, but the
+    command keeps running in the container.
 
     Security Notes:
     - Avoid using privileged mode unless absolutely necessary
@@ -123,7 +128,7 @@ async def execute_in_container(
 
         # Prepare exec parameters
         exec_params = {
-            "cmd": command if isinstance(command, list) else command.split(),
+            "cmd": command if isinstance(command, list) else shlex.split(command),
             "user": user if user != ExecUser.CONTAINER_DEFAULT else "",
             "workdir": workdir,
             "environment": environment or None,
@@ -132,7 +137,6 @@ async def execute_in_container(
             "stdin": stdin,
             "stdout": stream_type_enum in [StreamType.STDOUT, StreamType.BOTH],
             "stderr": stream_type_enum in [StreamType.STDERR, StreamType.BOTH],
-            "detach": detach,
         }
 
         # Clean up None values
@@ -141,48 +145,48 @@ async def execute_in_container(
         # Execute the command
         exec_id = container.client.api.exec_create(container.id, **exec_params)
 
-        if stream:
-            # For streaming, return the generator
+        if detach:
+            container.client.api.exec_start(exec_id["Id"], detach=True)
             return ContainerExecResponse.success(
                 exec_id=exec_id["Id"],
                 container_id=container_id,
-                output="",  # No output for streaming mode
-                message="Command execution started in streaming mode",
+                output="",  # No output for detached mode
+                message="Command started in detached mode",
             )
-        else:
-            # For non-streaming execution, get the output directly
-            if detach:
-                container.client.api.exec_start(exec_id, stream=False, detach=True)
-                return ContainerExecResponse.success(
-                    exec_id=exec_id["Id"],
-                    container_id=container_id,
-                    output="",  # No output for detached mode
-                    message="Command started in detached mode",
-                )
 
-            # Get the output and exit code
-            result = container.client.api.exec_start(exec_id["Id"], stream=False, demux=True)
-            stdout_data = result[0].decode("utf-8") if result[0] else ""
-            stderr_data = result[1].decode("utf-8") if result[1] else ""
+        # Get the output and exit code
+        result = await asyncio.wait_for(
+            asyncio.to_thread(container.client.api.exec_start, exec_id["Id"], stream=False, demux=not tty),
+            timeout=timeout,
+        )
+        # With a TTY, Docker sends one combined stream.
+        stdout_raw, stderr_raw = (result, None) if tty else result
+        stdout_data = stdout_raw.decode("utf-8", errors="replace") if stdout_raw else ""
+        stderr_data = stderr_raw.decode("utf-8", errors="replace") if stderr_raw else ""
+        output = stdout_data + (f"\n{stderr_data}" if stderr_data else "")
 
-            # Get the exit code
-            inspect_data = container.client.api.exec_inspect(exec_id["Id"])
-            exit_code = inspect_data.get("ExitCode", -1)
+        # Get the exit code
+        inspect_data = container.client.api.exec_inspect(exec_id["Id"])
+        exit_code = inspect_data.get("ExitCode", -1)
 
-            if exit_code == 0:
-                return ContainerExecResponse.success(
-                    exec_id=exec_id["Id"],
-                    container_id=container_id,
-                    output=stdout_data + (f"\n{stderr_data}" if stderr_data else ""),
-                    exit_code=exit_code,
-                    message="Command executed successfully",
-                )
-            return ContainerExecResponse.error_response(
-                error=f"Command failed with exit code {exit_code}",
-                container_id=container_id,
+        if exit_code == 0:
+            return ContainerExecResponse.success(
                 exec_id=exec_id["Id"],
-                message=stderr_data or "Command execution failed",
+                container_id=container_id,
+                output=output,
+                exit_code=exit_code,
+                message="Command executed successfully",
             )
+        failure = ContainerExecResponse.error_response(
+            error=f"Command failed with exit code {exit_code}",
+            container_id=container_id,
+            exec_id=exec_id["Id"],
+            message=stderr_data or "Command execution failed",
+        )
+        return failure.model_copy(update={"output": output, "exit_code": exit_code})
+    except TimeoutError:
+        error_msg = f"No result after {timeout} seconds; the command may still be running in the container"
+        return ContainerExecResponse.error_response(error=error_msg, container_id=container_id, message=error_msg)
     except APIError as e:
         error_msg = f"Docker API error: {e!s}"
         logger.error(error_msg)

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
+from dockermcp.annotations import READ_ONLY
 from dockermcp.docker_context import docker_client
 from dockermcp.mcp_instance import mcp
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def container_analyze(
     container_id: Annotated[str, "Container ID or name to analyze."],
     log_tail: Annotated[int, "Lines of recent logs to scan for error patterns."] = 100,
