@@ -1,17 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-const BE = "http://127.0.0.1:10807";
-const FE = "http://127.0.0.1:10806";
+// No Docker needed: a machine without an engine shows "Docker down", and that is a pass too.
+test("the pages reach the backend", async ({ page, request }) => {
+  const health = await request.get("/api/health");
+  expect(health.status()).toBe(200);
+  expect((await health.json()).service).toBe("docker-mcp");
 
-test.describe("Fleet Audit", () => {
-  test("Backend health", async ({ request }) => {
-    const resp = await request.get(`${BE}/health`);
-    expect(resp.status()).toBe(200);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Containers" }).first()).toBeVisible();
+  await expect(page.getByTestId("connection-status")).toHaveText(/Online|Docker down/, {
+    timeout: 30000,
   });
+});
 
-  test("Frontend loads", async ({ page }) => {
-    await page.goto(FE, { timeout: 15000 });
-    await page.waitForTimeout(3000);
-    await expect(page.locator("#root")).toBeAttached();
-  });
+test("the tools page lists the tools", async ({ page }) => {
+  await page.goto("/tools");
+  await expect(page.getByText("manage_container").first()).toBeVisible({ timeout: 30000 });
 });

@@ -2033,7 +2033,11 @@ dev = [
 dev = [
     { name = "pillow" },
     { name = "pytesseract" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
     { name = "pywinauto" },
+    { name = "ruff" },
 ]
 
 [package.metadata]
@@ -2062,7 +2066,11 @@ provides-extras = ["dev"]
 dev = [
     { name = "pillow", specifier = ">=12.2.0" },
     { name = "pytesseract", specifier = ">=0.3.13" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "pytest-asyncio", specifier = ">=0.25" },
+    { name = "pytest-cov", specifier = ">=6" },
     { name = "pywinauto", specifier = ">=0.6.9" },
+    { name = "ruff", specifier = ">=0.16.0,<0.17" },
 ]
 
 [[package]]

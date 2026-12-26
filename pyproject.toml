@@ -73,7 +73,12 @@ quote-style = "double"
 indent-style = "space"
 
 [dependency-groups]
+# Everything CI needs: it runs `uv sync --group dev` without the extras.
 dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6",
+    "ruff>=0.16.0,<0.17",
     "pillow>=12.2.0",
     "pytesseract>=0.3.13",
     "pywinauto>=0.6.9",

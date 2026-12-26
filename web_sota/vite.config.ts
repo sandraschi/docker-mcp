@@ -1,5 +1,5 @@
+import path from "node:path";
 import react from "@vitejs/plugin-react";
-import path from "path";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -11,12 +11,12 @@ export default defineConfig({
   },
   server: {
     allowedHosts: ["goliath"],
-    port: 10806,
+    port: Number(process.env.VITE_PORT ?? 10806),
     strictPort: true,
     host: "127.0.0.1",
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:10807",
+        target: process.env.VITE_API_TARGET ?? "http://127.0.0.1:10807",
         changeOrigin: true,
       },
     },
