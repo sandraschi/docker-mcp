@@ -351,8 +351,10 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
         request: PruneSystemRequest with options for what to prune
 
     Returns:
-        PruneSystemResponse with information about pruned resources
+        PruneSystemResponse with information about pruned resources. The status is "error" if any part
+        failed; pruned_data then still lists what was removed.
     """
+    failed: list[str] = []
     try:
         logger.info("Starting Docker system prune operation")
         client = docker_client
@@ -375,6 +377,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
                 logger.info(f"Pruned {len(pruned_data['containers_pruned'])} containers")
             except Exception as e:
                 logger.warning(f"Failed to prune containers: {e}")
+                failed.append(f"containers: {e}")
 
         # Prune images
         if request.prune_images:
@@ -385,6 +388,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
                 logger.info(f"Pruned {len(pruned_data['images_pruned'])} images")
             except Exception as e:
                 logger.warning(f"Failed to prune images: {e}")
+                failed.append(f"images: {e}")
 
         # Prune networks
         if request.prune_networks:
@@ -394,6 +398,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
                 logger.info(f"Pruned {len(pruned_data['networks_pruned'])} networks")
             except Exception as e:
                 logger.warning(f"Failed to prune networks: {e}")
+                failed.append(f"networks: {e}")
 
         # Prune volumes (optional, potentially dangerous)
         if request.prune_volumes:
@@ -404,6 +409,7 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
                 logger.info(f"Pruned {len(pruned_data['volumes_pruned'])} volumes")
             except Exception as e:
                 logger.warning(f"Failed to prune volumes: {e}")
+                failed.append(f"volumes: {e}")
 
         # Prune build cache
         if request.prune_build_cache:
@@ -415,10 +421,15 @@ async def prune_system(request: PruneSystemRequest) -> PruneSystemResponse:
                 logger.info("Pruned build cache")
             except Exception as e:
                 logger.warning(f"Failed to prune build cache: {e}")
+                failed.append(f"build cache: {e}")
 
         # Format the space reclaimed
         pruned_data["total_space_reclaimed_formatted"] = format_bytes(pruned_data["total_space_reclaimed"])
 
+        if failed:
+            return PruneSystemResponse(
+                status="error", pruned_data=pruned_data, error="Could not prune " + "; ".join(failed)
+            )
         return PruneSystemResponse(status="success", pruned_data=pruned_data)
 
     except DockerException as e:

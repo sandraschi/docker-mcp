@@ -176,7 +176,7 @@ async def _kill_hung_processes() -> dict:
 
     for proc_name in processes:
         try:
-            await asyncio.create_subprocess_exec(
+            kill = await asyncio.create_subprocess_exec(
                 "taskkill",
                 "/IM",
                 proc_name,
@@ -184,7 +184,11 @@ async def _kill_hung_processes() -> dict:
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL,
             )
-            result["killed"].append(proc_name)
+            code = await asyncio.wait_for(kill.wait(), timeout=10.0)
+            if code == 0:
+                result["killed"].append(proc_name)
+            elif code != 128:  # 128: no such process
+                result["failed"].append({proc_name: f"taskkill exit code {code}"})
         except Exception as e:
             result["failed"].append({proc_name: str(e)})
 
@@ -258,6 +262,9 @@ def _format_recovery_report(result: dict) -> str:
         lines.append("Processes Killed:")
         for proc in kill_result["killed"]:
             lines.append(f"  ✅ {proc}")
+    for entry in kill_result.get("failed", []):
+        for proc, reason in entry.items():
+            lines.append(f"  ❌ {proc} still runs: {reason}")
 
     lines.append("")
 

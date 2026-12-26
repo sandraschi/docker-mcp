@@ -9,9 +9,10 @@ import pytest
 from dockermcp.mcp_instance import get_mcp
 from dockermcp.tools import agentic_workflows
 from dockermcp.tools.compose import compose_management
-from dockermcp.tools.desktop import desktop_update
+from dockermcp.tools.desktop import desktop_recovery, desktop_update
 from dockermcp.tools.images import image_management
 from dockermcp.tools.networks import network_management
+from dockermcp.tools.system import system_management
 from dockermcp.tools.volumes import volume_management
 
 
@@ -121,6 +122,50 @@ def test_image_prune_with_nothing_to_delete(images):
     result = asyncio.run(image_management.prune_images(filters={}, dry_run=False))
     assert result["status"] == "success"
     assert result["count"] == 0
+
+
+@pytest.fixture
+def system(monkeypatch):
+    client = MagicMock()
+    for kind in (client.containers, client.images, client.networks, client.volumes):
+        kind.prune.return_value = {"SpaceReclaimed": 1}
+    client.api.prune_builds.return_value = {"SpaceReclaimed": 1}
+    monkeypatch.setattr(system_management, "docker_client", client)
+    monkeypatch.setattr("dockermcp.docker_context.docker_available", True)
+    return client
+
+
+def test_system_prune_leaves_volumes_and_tagged_images(system):
+    result = asyncio.run(system_management.prune_system(system_management.PruneSystemRequest()))
+    assert result.status == "success"
+    system.volumes.prune.assert_not_called()
+    system.images.prune.assert_called_once_with(filters={"dangling": True})
+
+
+def test_system_prune_says_what_failed(system):
+    system.networks.prune.side_effect = RuntimeError("engine is busy")
+    result = asyncio.run(system_management.prune_system(system_management.PruneSystemRequest()))
+    assert result.status == "error"
+    assert result.error == "Could not prune networks: engine is busy"
+    assert result.pruned_data["total_space_reclaimed"] == 3
+
+
+@pytest.mark.parametrize(("code", "killed", "failed"), [(0, 3, 0), (128, 0, 0), (5, 0, 3)])
+def test_recover_reports_only_what_it_ended(monkeypatch, code, killed, failed):
+    run = AsyncMock(return_value=SimpleNamespace(wait=AsyncMock(return_value=code)))
+    monkeypatch.setattr(desktop_recovery.asyncio, "create_subprocess_exec", run)
+    monkeypatch.setattr(desktop_recovery.asyncio, "sleep", AsyncMock())
+    monkeypatch.setattr(desktop_recovery, "_restart_docker_desktop", AsyncMock(return_value={"success": True}))
+    monkeypatch.setattr(
+        desktop_recovery,
+        "_verify_daemon_responsiveness",
+        AsyncMock(return_value={"responsive": True, "attempts": 1}),
+    )
+    result = asyncio.run(desktop_recovery.docker_daemon_recover())
+    stage = result["data"]["stages"]["kill_processes"]
+    assert (len(stage["killed"]), len(stage["failed"])) == (killed, failed)
+    assert result["status"] == "success"
+    assert ("still runs" in result["message"]) is bool(failed)
 
 
 @pytest.mark.parametrize("remove_volumes", [False, True])

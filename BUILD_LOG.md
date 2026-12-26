@@ -2,6 +2,27 @@
 
 Running record of installer / bundle builds, failures, and fixes.
 
+## 2026-12-26 - v3.6.0
+
+Built in a fresh clone with Python 3.12 (Tauri CLI and patched NSIS template of the fleet).
+
+| # | Problem | Fix |
+|---|---------|-----|
+| 1 | `backend.rs` ended every program that held its port, with a UAC prompt if needed. | It ends only leftover `docker-mcp-backend.exe` processes, and only when the port is taken. Docker Desktop has a program named `docker-mcp.exe`: never match by a shorter name. |
+| 2 | The installed app had an empty Examples page and no skill: the code looked for the folders next to the source file, and started examples with `sys.executable`, which is the backend itself in a frozen app. | The spec bundles `examples/` and `skills/`; the code uses `_MEIPASS`; `run_server.py --run-example <name.py>` runs one example. |
+| 3 | The spec stripped the metadata that `opentelemetry` needs. | `copy_metadata("opentelemetry-api")`. |
+| 4 | The bundle guides and examples named tools and parameters that do not exist. | Rewritten and checked against the schemas of the running server. |
+| 5 | CI could not run: its `uv sync --group dev` installed neither ruff nor pytest, the test folder failed the lint, and the browser tests started a module that does not exist and had no Playwright package. | `dev` group completed, tests cleaned, `web_sota/playwright.config.ts` starts the real backend and the pages. Set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to run it next to a dev stack. |
+| 6 | `npx playwright install` with a global Playwright removes browser versions of other installs. | Set `PLAYWRIGHT_SKIP_BROWSER_GC=1` first. |
+
+Checked with the packaged backend: all 51 tools over stdio except the ones below, all GET routes, 19 pages,
+the skill, an example dry run, and the bundle from a clean unpack.
+
+Not run against a real engine, only with stand-ins in unit tests: `docker_daemon_restart`,
+`docker_daemon_recover`, `docker_desktop_update`, `prune_images`, `prune_volumes`, `prune_system`, `pull_image`.
+Writing those tests showed that `prune_system` answered "success" when every part had failed, and that
+`docker_daemon_recover` listed programs as ended without checking. Both fixed.
+
 ## 2026-10-06 (later) - dual transport, stdout fix, release assets
 
 Rebuilt both artifacts and replaced the assets on the `v3.5.0` release

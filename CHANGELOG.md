@@ -10,6 +10,8 @@
 - The web chat had a fixed default password that was printed in the help page. It is gone. The backend listens on this
   computer only; set `MCP_USER` and `MCP_PASS` to ask for a login.
 - The desktop app no longer kills whichever program holds its port, and no longer asks for administrator rights to do so.
+- `prune_system` answers with an error that names each part that failed; it said "success" even when all had failed.
+- `docker_daemon_recover` lists only programs that it really ended.
 
 ### Added
 - Eight tools that were documented but never reachable: `manage_container`, `inspect_container`, `get_container_stats`,
