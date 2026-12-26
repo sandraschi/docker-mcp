@@ -32,7 +32,9 @@ from fastapi import Body, FastAPI, HTTPException, Query, Request
 from .web_queries import require_client
 
 EXAMPLE_LABEL = "docker-mcp.example"
-EXAMPLES_DIR = Path(os.environ.get("DOCKER_MCP_EXAMPLES_DIR") or Path(__file__).resolve().parents[2] / "examples")
+# In the installed app the scripts are unpacked next to the frozen code, not two folders above it.
+_ROOT = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parents[2])
+EXAMPLES_DIR = Path(os.environ.get("DOCKER_MCP_EXAMPLES_DIR") or _ROOT / "examples")
 RUN_TIMEOUT_S = 120
 MAX_OUTPUT_CHARS = 64_000
 
@@ -82,6 +84,13 @@ def _example_path(name: str, directory: Path | None = None) -> Path:
     return path
 
 
+def _python_command(path: Path) -> list[str]:
+    # The frozen backend is not a Python interpreter: called with a script it would start a second server.
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--run-example", path.name]
+    return [sys.executable, "-u", str(path)]
+
+
 def run_example(path: Path, *, dry_run: bool, mcp_url: str, timeout: int = RUN_TIMEOUT_S) -> dict[str, Any]:
     """Run one example script in a subprocess and return its captured output."""
     env = {
@@ -95,7 +104,7 @@ def run_example(path: Path, *, dry_run: bool, mcp_url: str, timeout: int = RUN_T
     timed_out = False
     try:
         proc = subprocess.run(  # nosec B603 - argv list, path validated against the examples allow-list
-            [sys.executable, "-u", str(path)],
+            _python_command(path),
             cwd=str(path.parent.parent),
             env=env,
             capture_output=True,

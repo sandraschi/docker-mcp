@@ -22,6 +22,7 @@ from .ai import AIRouter
 from .auth import authenticate
 from .examples_api import register_examples_routes
 from .llm.manager import get_llm_manager
+from .request_log import LOG_PATH, RequestLog, RequestLogMiddleware
 from .web_queries import (
     DockerUnavailable,
     container_action_sync,
@@ -133,6 +134,10 @@ def setup_webapp(app: FastAPI, mcp_app: FastMCP, mcp_http_app=None):
     _start_time = time.time()
 
     ai_router = AIRouter(mcp_app)
+
+    request_log = RequestLog()
+    app.add_middleware(RequestLogMiddleware, log=request_log)
+    app.add_api_route(LOG_PATH, request_log.snapshot, methods=["GET"])
 
     @app.get("/api/health")
     @app.get("/health")

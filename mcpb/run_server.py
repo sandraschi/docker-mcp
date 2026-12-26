@@ -22,4 +22,5 @@ if __name__ == "__main__" and proxy_if_daemon():
 from dockermcp.server import main  # noqa: E402
 
 if __name__ == "__main__":
-    main()
+    # No web bridge: Claude Desktop only speaks stdio, and port 10807 belongs to the dev stack.
+    main(web_bridge=False)

@@ -4,6 +4,7 @@
 * ``--stdio`` or ``MCP_TRANSPORT=stdio``: MCP over stdio, without the web bridge. This is what an
   IDE / Claude Desktop MCP registration of the installed sidecar passes explicitly, so it never
   contends for port 10807 with a dev stack. Logs go to stderr; stdout carries JSON-RPC only.
+* ``--run-example <name.py>``: run one bundled example script. The Examples page uses it.
 """
 
 from __future__ import annotations
@@ -51,8 +52,20 @@ def _run_stdio() -> None:
     stdio_main(web_bridge=False)
 
 
+def _run_example(name: str) -> None:
+    import runpy
+
+    from docker_mcp.examples_api import _example_path
+
+    path = _example_path(name)
+    sys.argv = [str(path)]
+    runpy.run_path(str(path), run_name="__main__")
+
+
 def main() -> None:
-    if _stdio_requested():
+    if sys.argv[1:2] == ["--run-example"] and len(sys.argv) == 3:
+        _run_example(sys.argv[2])
+    elif _stdio_requested():
         _run_stdio()
     else:
         _run_http()

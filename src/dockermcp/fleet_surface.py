@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import logging
-import os
+import sys
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import Field
 
 logger = logging.getLogger(__name__)
 
-_SKILL_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "skills", "docker-mcp", "SKILL.md")
+# In the installed app the skill is unpacked next to the frozen code, not two folders above it.
+_ROOT = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parents[2])
+_SKILL_PATH = _ROOT / "skills" / "docker-mcp" / "SKILL.md"
 try:
     with open(_SKILL_PATH, encoding="utf-8") as _f:
         SKILLS_MD = _f.read()
@@ -35,8 +38,9 @@ def register_fleet_surface(mcp) -> None:
     def docker_daemon_health_check() -> str:
         """Prompt template for Docker Desktop / daemon diagnostics."""
         return (
-            "Check Docker daemon health with docker_desktop_status. If hung, use docker_daemon_recover "
-            "then docker_daemon_restart. Report recent containers, images, and resource limits."
+            "Check Docker daemon health with docker_desktop_status. If it is slow, offer docker_daemon_restart; "
+            "if it hangs, offer docker_daemon_recover. Both stop all running containers, so ask first. "
+            "Report recent containers, images, and resource limits."
         )
 
     @mcp.resource("resource://docker-mcp/skills")

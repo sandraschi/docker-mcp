@@ -140,6 +140,12 @@ if (Test-Path $SrcPrompts) {
     Write-Host '  synced assets/prompts -> mcpb/assets/prompts'
 }
 
+# The server offers this skill as resource://docker-mcp/skills and looks for it next to src/.
+$StageSkills = Join-Path $McpbDir 'skills'
+if (Test-Path $StageSkills) { Remove-Item -Recurse -Force $StageSkills }
+New-Item -ItemType Directory -Force -Path (Join-Path $StageSkills 'docker-mcp') | Out-Null
+Copy-Item (Join-Path $RepoRoot 'skills\docker-mcp\SKILL.md') (Join-Path $StageSkills 'docker-mcp') -Force
+
 Step 2 'Strip pollution from the fresh stage'
 Get-ChildItem -Recurse -Path $StageRoot -Include '__pycache__' -Directory -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
@@ -243,6 +249,7 @@ try {
     # Use an arbitrary high port so this never collides with a real dev
     # server the same machine might already have running.
     $env:MCP_PORT = '39812'
+    $env:DOCKER_MCP_NO_PROXY = '1'  # start the bundle's own server, not a proxy to a running app
     $outLog = Join-Path $LaunchDir 'launch.out.log'
     $errLog = Join-Path $LaunchDir 'launch.err.log'
     $proc = Start-Process -FilePath $VenvPython `
@@ -273,6 +280,6 @@ try {
 }
 
 Step 11 'Clean up staging copy (derived, regenerable, never committed)'
-Remove-Item -Recurse -Force $StageRoot
+Remove-Item -Recurse -Force $StageRoot, $StageSkills
 
 Write-Host "Done: $OutFile" -ForegroundColor Green
