@@ -4,7 +4,8 @@ Running record of installer / bundle builds, failures, and fixes.
 
 ## 2026-12-26 - v3.6.0
 
-Built in a fresh clone with Python 3.12 (Tauri CLI and patched NSIS template of the fleet).
+Built in a fresh clone of `fc6658a` with Python 3.12: installer 39.5 MB, backend 36.9 MB, bundle 439 KB. The shell exe does not
+need `VCRUNTIME140.dll` (import table checked, BUG-139).
 
 | # | Problem | Fix |
 |---|---------|-----|
