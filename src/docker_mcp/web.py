@@ -6,7 +6,7 @@ from urllib.parse import unquote
 
 import httpx
 from docker.errors import APIError, DockerException, ImageNotFound, NotFound
-from fastapi import Body, Depends, FastAPI, HTTPException, Query
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from fastmcp import FastMCP
 
@@ -137,7 +137,9 @@ def setup_webapp(app: FastAPI, mcp_app: FastMCP, mcp_http_app=None):
     @app.get("/api/health")
     @app.get("/health")
     async def health():
-        return {"status": "healthy", "service": "docker-mcp"}
+        from dockermcp import __version__
+
+        return {"status": "healthy", "service": "docker-mcp", "version": __version__}
 
     @app.get("/api/docker/status")
     async def api_docker_status():
@@ -481,9 +483,9 @@ def setup_webapp(app: FastAPI, mcp_app: FastMCP, mcp_http_app=None):
 
         log_activity("tool_call", f"chat via {provider}", meta={"model": model, "stream": stream, "mode": mode})
 
-        if mode == "agentic" and stream:
+        if stream:
             return StreamingResponse(
-                _agentic_chat_stream(query, provider, model, endpoint, system_prompt, history),
+                _chat_stream(query, provider, model, endpoint, system_prompt, history, mode == "agentic"),
                 media_type="text/event-stream",
             )
 
@@ -496,11 +498,6 @@ def setup_webapp(app: FastAPI, mcp_app: FastMCP, mcp_http_app=None):
                     for h in history:
                         ollama_messages.append({"role": h.get("role", "user"), "content": h.get("content", "")})
                     ollama_messages.append({"role": "user", "content": query})
-                    if stream:
-                        return StreamingResponse(
-                            _stream_ollama(client, endpoint, model, ollama_messages),
-                            media_type="text/event-stream",
-                        )
                     response = await client.post(
                         f"{endpoint}/api/chat",
                         json={"model": model, "messages": ollama_messages, "stream": False},
@@ -515,11 +512,6 @@ def setup_webapp(app: FastAPI, mcp_app: FastMCP, mcp_http_app=None):
                     for h in history:
                         lm_messages.append({"role": h.get("role", "user"), "content": h.get("content", "")})
                     lm_messages.append({"role": "user", "content": query})
-                    if stream:
-                        return StreamingResponse(
-                            _stream_lmstudio(client, endpoint, model, lm_messages),
-                            media_type="text/event-stream",
-                        )
                     response = await client.post(
                         f"{endpoint}/v1/chat/completions",
                         json={"messages": lm_messages, "model": model, "temperature": 0.7},
@@ -571,17 +563,21 @@ class _AgenticEvent:
     DONE = "done"
 
 
-async def _agentic_chat_stream(
-    query: str, provider: str, model: str, endpoint: str, system_prompt: str, history: list
+def _text_event(content: str) -> str:
+    return f"data: {json.dumps({'type': _AgenticEvent.TEXT, 'content': content})}\n\n"
+
+
+async def _chat_stream(
+    query: str, provider: str, model: str, endpoint: str, system_prompt: str, history: list, use_tools: bool
 ) -> AsyncGenerator[str, None]:
-    """Stream agentic chat with interleaved tool execution."""
+    """Stream a chat answer as SSE events. With use_tools a matching Docker tool runs first."""
     from .tool_orchestrator import _match_query, execute_tool, tool_to_nl_name
 
-    tool_name = _match_query(query)
+    tool_name = _match_query(query) if use_tools else None
     tool_result = None
 
     if tool_name:
-        yield f"data: {json.dumps({'type': _AgenticEvent.TEXT, 'content': f'Running {tool_to_nl_name(tool_name)}...'})}\n\n"
+        yield _text_event(f"Running {tool_to_nl_name(tool_name)}...\n\n")
         yield f"data: {json.dumps({'type': _AgenticEvent.TOOL_CALL, 'tool': tool_name, 'nl_name': tool_to_nl_name(tool_name)})}\n\n"
         tool_result = await execute_tool(tool_name, query)
         yield f"data: {json.dumps({'type': _AgenticEvent.TOOL_RESULT, 'tool': tool_name, 'result': tool_result})}\n\n"
@@ -593,7 +589,7 @@ async def _agentic_chat_stream(
         tool_summary = ""
         if tool_result and tool_result.get("success"):
             if isinstance(tool_result.get("result"), str):
-                tool_summary = f"\n\nTool result: {tool_result['result'][:1000]}"
+                tool_summary = f"\n\nTool result: {tool_result['result'][:MAX_TOOL_RESULT_CHARS]}"
             else:
                 tool_summary = "\n\nTool executed successfully."
         elif tool_result:
@@ -604,20 +600,31 @@ async def _agentic_chat_stream(
             msgs.append({"role": h.get("role", "user"), "content": h.get("content", "")})
         msgs.append({"role": "user", "content": user_content})
 
-        if provider == "ollama":
-            async for chunk in _stream_ollama_raw(client, endpoint, model, msgs):
-                yield f"data: {json.dumps({'type': _AgenticEvent.TEXT, 'content': chunk})}\n\n"
-        elif provider == "lmstudio":
-            async for chunk in _stream_lmstudio_raw(client, endpoint, model, msgs):
-                yield f"data: {json.dumps({'type': _AgenticEvent.TEXT, 'content': chunk})}\n\n"
+        answer = _stream_lmstudio_raw if provider == "lmstudio" else _stream_ollama_raw
+        try:
+            async for chunk in answer(client, endpoint, model, msgs):
+                yield _text_event(chunk)
+        except (httpx.HTTPError, RuntimeError) as exc:
+            yield _text_event(f"\n\nNo answer from {provider} at {endpoint}: {exc or type(exc).__name__}")
 
     yield f"data: {json.dumps({'type': _AgenticEvent.DONE})}\n\n"
+
+
+# How much of a tool's answer the local model gets to see.
+MAX_TOOL_RESULT_CHARS = 12000
+
+
+async def _raise_for_llm_error(response: httpx.Response) -> None:
+    if response.status_code >= 400:
+        detail = (await response.aread()).decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"HTTP {response.status_code} {detail}")
 
 
 async def _stream_ollama_raw(client, endpoint, model, messages) -> AsyncGenerator[str, None]:
     async with client.stream(
         "POST", f"{endpoint}/api/chat", json={"model": model, "messages": messages, "stream": True}, timeout=120
     ) as r:
+        await _raise_for_llm_error(r)
         async for line in r.aiter_lines():
             if line:
                 try:
@@ -634,6 +641,7 @@ async def _stream_lmstudio_raw(client, endpoint, model, messages) -> AsyncGenera
         json={"messages": messages, "model": model, "temperature": 0.7, "stream": True},
         timeout=120,
     ) as r:
+        await _raise_for_llm_error(r)
         async for line in r.aiter_lines():
             if line.startswith("data: "):
                 chunk = line[6:]
@@ -646,45 +654,9 @@ async def _stream_lmstudio_raw(client, endpoint, model, messages) -> AsyncGenera
                     pass
 
 
-async def _stream_ollama(client, endpoint, model, messages):
-    async with client.stream(
-        "POST", f"{endpoint}/api/chat", json={"model": model, "messages": messages, "stream": True}, timeout=120
-    ) as r:
-        async for line in r.aiter_lines():
-            if line:
-                import json as _json
-
-                try:
-                    data = _json.loads(line)
-                    yield data.get("message", {}).get("content", "")
-                except Exception:
-                    pass
-
-
-async def _stream_lmstudio(client, endpoint, model, messages):
-    async with client.stream(
-        "POST",
-        f"{endpoint}/v1/chat/completions",
-        json={"messages": messages, "model": model, "temperature": 0.7, "stream": True},
-        timeout=120,
-    ) as r:
-        async for line in r.aiter_lines():
-            if line.startswith("data: "):
-                chunk = line[6:]
-                if chunk == "[DONE]":
-                    break
-                import json as _json
-
-                try:
-                    data = _json.loads(chunk)
-                    yield data["choices"][0].get("delta", {}).get("content", "")
-                except Exception:
-                    pass
-
-
 def _setup_diagnostics_routes(app: FastAPI, start_time: float, mcp_app: FastMCP):
     @app.get("/api/v1/diagnostics")
-    async def diagnostics():
+    async def diagnostics(request: Request):
         import time
 
         try:
@@ -703,7 +675,7 @@ def _setup_diagnostics_routes(app: FastAPI, start_time: float, mcp_app: FastMCP)
         tools = await mcp_app.list_tools()
         return {
             "success": True,
-            "backend": {"port": 10807, "status": "running", "uptime": time.time() - start_time},
+            "backend": {"port": request.url.port, "status": "running", "uptime": time.time() - start_time},
             "system": {"cpu_percent": cpu, "memory_percent": mem, "disk_percent": disk},
             "tools": {"total": len(tools)},
             "docker": get_docker_status(),

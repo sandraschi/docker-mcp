@@ -71,7 +71,8 @@ def container_row(container: Any) -> dict[str, Any]:
         labels = {}
     labels = {str(k): str(v) for k, v in labels.items() if k is not None}
 
-    image_name = attrs.get("Image") or (attrs.get("Config") or {}).get("Image") or attrs.get("ImageID", "") or "unknown"
+    # Config.Image is the name; in full inspect data the top-level Image is only the digest.
+    image_name = (attrs.get("Config") or {}).get("Image") or attrs.get("Image") or attrs.get("ImageID", "") or "unknown"
     networks = list(((attrs.get("NetworkSettings") or {}).get("Networks") or {}).keys())
     command = attrs.get("Command")
     if isinstance(command, list):

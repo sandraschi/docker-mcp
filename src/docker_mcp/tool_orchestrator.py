@@ -48,7 +48,7 @@ async def execute_tool(tool_name: str, query: str) -> dict[str, Any]:
             "success": True,
             "tool": tool_name,
             "params": params,
-            "result": str(result),
+            "result": "\n".join(block.text for block in result.content if getattr(block, "text", None)),
             "timing_ms": round(elapsed * 1000),
         }
     except Exception as e:

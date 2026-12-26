@@ -7,6 +7,7 @@ so GET /system/df (and list/inspect) cannot freeze the event loop for a minute.
 from __future__ import annotations
 
 import os
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -199,23 +200,21 @@ def scan_compose_files_sync(root: str | None = None) -> dict[str, Any]:
         if depth > MAX_COMPOSE_SCAN_DEPTH:
             return
         try:
-            entries = sorted(directory.iterdir(), key=lambda p: p.name.lower())
-        except Exception:
+            # scandir already knows what is a folder; asking per path made this take half a minute.
+            with os.scandir(directory) as found:
+                entries = list(found)
+        except OSError:
             return
         scanned_dirs += 1
-        for entry in entries:
-            name = entry.name
-            if name.startswith(".") and name not in (".docker",):
-                if entry.is_dir():
-                    continue
+        for item in entries:
+            name = item.name
             try:
-                if entry.is_dir():
-                    if name in COMPOSE_SKIP_DIRS:
-                        continue
-                    if entry.is_symlink():
-                        continue
-                    walk(entry, depth + 1)
-                elif entry.is_file() and name.lower() in COMPOSE_FILENAMES:
+                if item.is_dir(follow_symlinks=False):
+                    hidden = name.startswith(".") and name != ".docker"
+                    if not hidden and name not in COMPOSE_SKIP_DIRS and not item.is_junction():
+                        walk(Path(item.path), depth + 1)
+                elif name.lower() in COMPOSE_FILENAMES and item.is_file():
+                    entry = Path(item.path)
                     try:
                         stat = entry.stat()
                     except Exception:
@@ -447,7 +446,7 @@ def list_images_sync() -> dict[str, Any]:
                 "repo_tags": tags,
                 "created": created,
                 "size": item.get("Size", 0) or 0,
-                "shared_size": item.get("SharedSize", 0) or 0,
+                "shared_size": max(item.get("SharedSize") or 0, 0),  # Docker sends -1 for "not calculated"
                 "virtual_size": item.get("VirtualSize") or item.get("Size", 0) or 0,
                 "labels": labels,
                 "os": item.get("Os"),
@@ -692,9 +691,18 @@ def dashboard_sync() -> dict[str, Any]:
     }
 
 
+def _volume_users(client: Any) -> Counter[str]:
+    """How many containers, running or not, mount each volume. The volume list itself does not say."""
+    users: Counter[str] = Counter()
+    for container in client.containers.list(all=True, sparse=True):
+        users.update({m["Name"] for m in container.attrs.get("Mounts") or [] if m.get("Type") == "volume"})
+    return users
+
+
 def list_volumes_sync() -> dict[str, Any]:
     client = require_client()
     volumes = client.volumes.list()
+    users = _volume_users(client)
     rows = []
     for volume in volumes:
         attrs = volume.attrs or {}
@@ -711,7 +719,7 @@ def list_volumes_sync() -> dict[str, Any]:
                 "scope": attrs.get("Scope") or "local",
                 "labels": labels,
                 "options": attrs.get("Options") or {},
-                "ref_count": usage.get("RefCount"),
+                "ref_count": users[volume.name],
                 "size": usage.get("Size"),
             }
         )
@@ -735,7 +743,7 @@ def inspect_volume_sync(name: str) -> dict[str, Any]:
             "scope": attrs.get("Scope") or "local",
             "labels": labels,
             "options": attrs.get("Options") or {},
-            "usage_data": attrs.get("UsageData") or {},
+            "usage_data": {**(attrs.get("UsageData") or {}), "RefCount": _volume_users(client)[volume.name]},
         },
     }
 
