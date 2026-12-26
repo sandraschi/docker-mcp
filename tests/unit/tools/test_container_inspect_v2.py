@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 from dockermcp.tools.containers.container_inspect import inspect_container
 
 
-async def test_inspect_container(container_id: str):
-    """Test the inspect_container function."""
+async def check_container(container_id: str):
+    """Inspect a real container. Run this file by hand with a container id; pytest does not collect it."""
     try:
         logger.info(f"Testing inspect_container with container: {container_id}")
 
@@ -61,4 +61,4 @@ if __name__ == "__main__":
         sys.exit(1)
 
     container_id = sys.argv[1]
-    asyncio.run(test_inspect_container(container_id))
+    asyncio.run(check_container(container_id))

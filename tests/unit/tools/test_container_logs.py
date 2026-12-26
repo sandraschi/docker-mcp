@@ -2,6 +2,7 @@
 Test suite for container logs tools.
 """
 
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 import docker
@@ -39,9 +40,11 @@ async def test_get_container_logs(docker_mock):
     assert "Log line 1" in response.logs[0]["line"]
     container.logs.assert_called_once()
     kwargs = container.logs.call_args.kwargs
-    assert kwargs["tail"] == "100"
+    assert kwargs["tail"] == 100  # the Docker SDK returns the whole log for a numeric string
+    assert isinstance(kwargs["since"], datetime)
+    assert kwargs.get("until") is None
     assert kwargs["timestamps"] is True
-    assert kwargs["stream"] is False
+    assert not kwargs.get("stream")
 
 
 @pytest.mark.asyncio
@@ -64,7 +67,7 @@ def test_request_validation():
         ContainerLogsRequest(tail="100")  # missing container_id
 
     with pytest.raises(ValidationError):
-        ContainerLogsRequest(container_id="test-container", tail=-1)  # tail must be a string
+        ContainerLogsRequest(container_id="test-container", tail=-1)
 
     request = ContainerLogsRequest(container_id="test-container", tail="50", since="2h", timestamps=True)
     assert request.container_id == "test-container"

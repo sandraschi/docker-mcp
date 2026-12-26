@@ -2,11 +2,11 @@
 Test suite for Docker network tools (prune, list, create).
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
-from dockermcp.tools.networks.network_tools import create_network, list_networks, prune_networks
+from dockermcp.tools.networks.network_tools import list_networks, prune_networks
 
 
 @pytest.fixture
@@ -15,12 +15,11 @@ def mcp_docker_stub():
     from dockermcp.mcp_instance import mcp
 
     client = MagicMock()
-    old = mcp.docker_client
     mcp.docker_client = client
     try:
         yield client
     finally:
-        mcp.docker_client = old
+        del mcp.docker_client
 
 
 def test_prune_networks_success(mcp_docker_stub):
@@ -60,5 +59,3 @@ def test_list_networks(mcp_docker_stub):
 
     assert response.status == "success"
     assert len(response.data) == 1
-
-

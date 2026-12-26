@@ -53,16 +53,15 @@ async def test_execute_command(docker_mock):
 
 @pytest.mark.asyncio
 async def test_execute_command_with_streaming(docker_mock):
-    """Test executing a command with streaming mode."""
-    _client, _container, _api = docker_mock
+    """stream=True runs the command and returns its output, instead of never starting it."""
+    _client, _container, api = docker_mock
 
-    response = await execute_in_container(
-        container_id="test-container", command="tail -f /var/log/app.log", stream=True
-    )
+    response = await execute_in_container(container_id="test-container", command="cat /var/log/app.log", stream=True)
 
     assert response.status == "success"
     assert response.exec_id == "exec-123"
-    assert "streaming" in response.message.lower()
+    assert "Command output" in response.output
+    api.exec_start.assert_called_once()
 
 
 @pytest.mark.asyncio
