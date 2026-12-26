@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated, Any
 
+from dockermcp.annotations import DESTRUCTIVE
 from dockermcp.docker_context import docker_client
 from dockermcp.mcp_instance import mcp
 from dockermcp.tools.compose.compose_management import _compose_down, _compose_logs, _compose_ps, _compose_up
@@ -26,11 +27,15 @@ def _health_check(containers: list[dict[str, Any]]) -> dict[str, Any]:
     return {"healthy": healthy, "unhealthy": unhealthy, "total": len(containers), "healthy_count": len(healthy)}
 
 
-@mcp.tool()
+@mcp.tool(annotations=DESTRUCTIVE)
 async def agentic_workflow(
     operation: Annotated[str, "Workflow: deploy_compose, cleanup, diagnose, rollback."],
     project: Annotated[str | None, "Compose project name (required for deploy/rollback/diagnose)."] = None,
     build: Annotated[bool, "Rebuild images before deploy."] = False,
+    project_dir: Annotated[
+        str | None, "Folder with the compose file (deploy). Needed for a project that Docker does not know yet."
+    ] = None,
+    remove_volumes: Annotated[bool, "Rollback only: also delete the project's volumes and all data in them."] = False,
     resource_type: Annotated[str, "Resource type for cleanup: images, volumes, networks, all."] = "all",
 ) -> dict[str, Any]:
     """Multi-step Docker agentic workflows.
@@ -39,7 +44,8 @@ async def agentic_workflow(
     - **deploy_compose**: Start a compose project, wait, health-check, suggest rollback on failure.
     - **cleanup**: Prune unused Docker resources in dependency order (images, volumes, networks).
     - **diagnose**: Collect container states, logs, and system resources for a compose project.
-    - **rollback**: Stop a compose project and remove its volumes.
+    - **rollback**: Stop a compose project and remove its containers. Volumes (databases, uploads)
+      are kept unless remove_volumes is true.
 
     ## Return Format
     {"success": bool, "operation": str, "summary": str, "steps": [...], "data": {...}}
@@ -62,7 +68,7 @@ async def agentic_workflow(
                 "data": {},
             }
         steps.append({"name": "deploy", "status": "running", "detail": ""})
-        deploy_result = await _compose_up(project=project, build=build)
+        deploy_result = await _compose_up(project=project, build=build, project_dir=project_dir)
         steps[-1] = {
             "name": "deploy",
             "status": "ok" if deploy_result.get("success") else "fail",
@@ -78,8 +84,8 @@ async def agentic_workflow(
             }
         steps.append({"name": "health_check", "status": "pending", "detail": ""})
         await asyncio.sleep(3)
-        containers = await _compose_ps(project)
-        health = _health_check(containers)
+        listing = await _compose_ps(project)
+        health = _health_check(listing.get("containers", []))
         steps[-1] = {
             "name": "health_check",
             "status": "ok" if health["healthy_count"] == health["total"] else "degraded",
@@ -104,7 +110,7 @@ async def agentic_workflow(
                 client = docker_client
                 img_result = client.images.prune(filters={"dangling": True})
                 reclaimed = img_result.get("SpaceReclaimed", 0)
-                count = len(img_result.get("ImagesDeleted", []))
+                count = len(img_result.get("ImagesDeleted") or [])
                 steps[-1] = {
                     "name": "prune_images",
                     "status": "ok",
@@ -118,7 +124,7 @@ async def agentic_workflow(
             try:
                 client = docker_client
                 vol_result = client.volumes.prune()
-                count = len(vol_result.get("VolumesDeleted", []))
+                count = len(vol_result.get("VolumesDeleted") or [])
                 steps[-1] = {"name": "prune_volumes", "status": "ok", "detail": f"Removed {count} volumes"}
                 results["volumes"] = {"count": count}
             except Exception as e:
@@ -128,15 +134,18 @@ async def agentic_workflow(
             try:
                 client = docker_client
                 net_result = client.networks.prune()
-                count = len(net_result.get("NetworksDeleted", []))
+                count = len(net_result.get("NetworksDeleted") or [])
                 steps[-1] = {"name": "prune_networks", "status": "ok", "detail": f"Removed {count} networks"}
                 results["networks"] = {"count": count}
             except Exception as e:
                 steps[-1] = {"name": "prune_networks", "status": "fail", "detail": str(e)}
+        failed = [step["name"] for step in steps if step["status"] == "fail"]
+        if not steps:
+            failed = [f"unknown resource_type {resource_type}"]
         return {
-            "success": True,
+            "success": not failed,
             "operation": operation,
-            "summary": "Cleanup completed",
+            "summary": f"Cleanup failed: {', '.join(failed)}" if failed else "Cleanup completed",
             "steps": steps,
             "data": results,
         }
@@ -151,7 +160,12 @@ async def agentic_workflow(
                 "data": {},
             }
         steps.append({"name": "list_containers", "status": "running", "detail": ""})
-        containers = await _compose_ps(project)
+        listing = await _compose_ps(project)
+        containers = listing.get("containers", [])
+        if not containers:
+            detail = listing.get("error") or f"No containers found for project {project}"
+            steps[-1] = {"name": "list_containers", "status": "fail", "detail": detail}
+            return {"success": False, "operation": operation, "summary": detail, "steps": steps, "data": {}}
         steps[-1] = {"name": "list_containers", "status": "ok", "detail": f"Found {len(containers)} containers"}
         steps.append({"name": "health_check", "status": "running", "detail": ""})
         health = _health_check(containers)
@@ -161,8 +175,13 @@ async def agentic_workflow(
             "detail": f"{health['healthy_count']}/{health['total']} healthy",
         }
         steps.append({"name": "logs", "status": "running", "detail": ""})
-        logs = await _compose_logs(project, tail=30)
-        steps[-1] = {"name": "logs", "status": "ok", "detail": f"Collected {len(logs)} chars of logs"}
+        log_result = await _compose_logs(project, tail=30)
+        logs = log_result.get("logs", "")
+        steps[-1] = {
+            "name": "logs",
+            "status": "ok" if log_result.get("success") else "fail",
+            "detail": log_result.get("error") or f"Collected {len(logs)} chars of logs",
+        }
         steps.append({"name": "system_resources", "status": "running", "detail": ""})
         try:
             import psutil
@@ -174,8 +193,6 @@ async def agentic_workflow(
         except ImportError:
             steps[-1] = {"name": "system_resources", "status": "skip", "detail": "psutil not installed"}
         issues = [f"{u['name']}: {u.get('reason', 'unknown')}" for u in health.get("unhealthy", [])]
-        if not issues:
-            issues.append("No health issues found")
         suggestions = []
         if health["healthy_count"] < health["total"]:
             suggestions.append("Restart unhealthy services with `docker compose restart`")
@@ -204,16 +221,20 @@ async def agentic_workflow(
                 "data": {},
             }
         steps.append({"name": "down", "status": "running", "detail": ""})
-        result = await _compose_down(project=project, volumes=True)
+        result = await _compose_down(project=project, volumes=remove_volumes)
         steps[-1] = {
             "name": "down",
             "status": "ok" if result.get("success") else "fail",
             "detail": result.get("message", result.get("error", "")),
         }
+        done = bool(result.get("success"))
+        kept = "volumes deleted" if remove_volumes else "volumes kept"
         return {
-            "success": result.get("success", False),
+            "success": done,
             "operation": operation,
-            "summary": f"Rolled back {project} (stopped + removed volumes)",
+            "summary": f"Rolled back {project} (containers removed, {kept})"
+            if done
+            else f"Rollback of {project} failed: {result.get('error', 'unknown error')}",
             "steps": steps,
             "data": {"project": project},
         }

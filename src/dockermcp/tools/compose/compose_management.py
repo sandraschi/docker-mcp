@@ -4,16 +4,22 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import subprocess
 from typing import Annotated, Any, Literal
 
+from dockermcp.annotations import DESTRUCTIVE
 from dockermcp.docker_context import docker_available, docker_error
 from dockermcp.mcp_instance import get_mcp
+
+# Starting, stopping and building pull images and wait for containers.
+SLOW_TIMEOUT = 900
 
 
 async def _run_compose(
     args: list[str],
     cwd: str | None = None,
+    timeout: int = 60,
 ) -> dict[str, Any]:
     """Run `docker compose` with args, return parsed output."""
     if not docker_available:
@@ -26,31 +32,53 @@ async def _run_compose(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=60)
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            raise
         out = stdout.decode("utf-8", errors="replace").strip()
         err = stderr.decode("utf-8", errors="replace").strip()
         if proc.returncode != 0:
             return {"success": False, "error": err or f"exit code {proc.returncode}"}
         return {"success": True, "output": out}
     except TimeoutError:
-        return {"success": False, "error": "Command timed out after 60s"}
+        return {"success": False, "error": f"Command timed out after {timeout}s"}
     except FileNotFoundError:
         return {"success": False, "error": "docker not found on PATH"}
 
 
-def _parse_projects(stdout: str) -> list[dict[str, Any]]:
-    """Parse `docker compose ls --format json` output."""
-    projects = []
+def _parse_json_rows(stdout: str) -> list[dict[str, Any]]:
+    """Parse `--format json` output: one JSON array, or one JSON object per line."""
+    rows: list[dict[str, Any]] = []
     for line in stdout.strip().split("\n"):
         line = line.strip()
         if not line:
             continue
         try:
             data = json.loads(line)
-            projects.append(data)
         except json.JSONDecodeError:
-            pass
-    return projects
+            continue
+        rows.extend(data if isinstance(data, list) else [data])
+    return rows
+
+
+async def _file_args(project: str) -> list[str]:
+    """`-f` options for a project Docker already knows, so it works from any folder."""
+    listing = await _compose_list(all=True)
+    for row in listing.get("projects", []):
+        if row.get("Name") == project:
+            files = [name.strip() for name in str(row.get("ConfigFiles", "")).split(",")]
+            if files and all(os.path.isfile(name) for name in files):
+                return [arg for name in files for arg in ("-f", name)]
+    return []
+
+
+async def _project_args(project: str, project_dir: str | None) -> list[str]:
+    """Global options that select the project; must come before the compose subcommand."""
+    files = [] if project_dir else await _file_args(project)
+    return ["-p", project, *files]
 
 
 async def _compose_list(all: bool = False) -> dict[str, Any]:
@@ -68,7 +96,7 @@ async def _compose_list(all: bool = False) -> dict[str, Any]:
     result = await _run_compose(args)
     if not result["success"]:
         return result
-    projects = _parse_projects(result["output"])
+    projects = _parse_json_rows(result["output"])
     return {"success": True, "projects": projects, "total": len(projects)}
 
 
@@ -76,27 +104,17 @@ async def _compose_ps(project: str | None = None) -> dict[str, Any]:
     """List containers for a Compose project.
 
     Args:
-        project: Compose project name. Omit to list all.
+        project: Compose project name.
 
     Returns:
         {"success": bool, "containers": [{name, status, service, project}]}
     """
-    args = ["ps", "--format", "json"]
-    if project:
-        args.extend(["-p", project])
-    result = await _run_compose(args)
+    if not project:
+        return {"success": False, "error": "project is required (list shows the project names)"}
+    result = await _run_compose(["-p", project, "ps", "--all", "--format", "json"])
     if not result["success"]:
         return result
-    containers = []
-    for line in result["output"].strip().split("\n"):
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            data = json.loads(line)
-            containers.append(data)
-        except json.JSONDecodeError:
-            pass
+    containers = _parse_json_rows(result["output"])
     return {"success": True, "containers": containers, "total": len(containers)}
 
 
@@ -119,7 +137,7 @@ async def _compose_up(
     Returns:
         {"success": bool, "output": str}
     """
-    args = ["-p", project, "up"]
+    args = [*await _project_args(project, project_dir), "up"]
     if detach:
         args.append("-d")
     if build:
@@ -127,7 +145,7 @@ async def _compose_up(
     if services:
         args.extend(services)
     # Suppress noisy docker compose up output - only return on error
-    result = await _run_compose(args, cwd=project_dir)
+    result = await _run_compose(args, cwd=project_dir, timeout=SLOW_TIMEOUT)
     if not result["success"]:
         return result
     return {"success": True, "message": f"Compose project '{project}' started", "project": project}
@@ -148,10 +166,10 @@ async def _compose_down(
     Returns:
         {"success": bool, "output": str}
     """
-    args = ["-p", project, "down"]
+    args = [*await _project_args(project, project_dir), "down"]
     if volumes:
         args.append("-v")
-    result = await _run_compose(args, cwd=project_dir)
+    result = await _run_compose(args, cwd=project_dir, timeout=SLOW_TIMEOUT)
     if not result["success"]:
         return result
     return {"success": True, "message": f"Compose project '{project}' stopped", "project": project}
@@ -178,7 +196,9 @@ async def _compose_logs(
     if service:
         args.append(service)
     result = await _run_compose(args, cwd=project_dir)
-    return result
+    if not result["success"]:
+        return result
+    return {"success": True, "logs": result["output"], "output": result["output"], "project": project}
 
 
 async def _compose_build(
@@ -198,12 +218,12 @@ async def _compose_build(
     Returns:
         {"success": bool, "output": str}
     """
-    args = ["-p", project, "build"]
+    args = [*await _project_args(project, project_dir), "build"]
     if no_cache:
         args.append("--no-cache")
     if service:
         args.append(service)
-    result = await _run_compose(args, cwd=project_dir)
+    result = await _run_compose(args, cwd=project_dir, timeout=SLOW_TIMEOUT)
     if not result["success"]:
         return result
     return {"success": True, "message": f"Compose build complete for '{project}'", "project": project}
@@ -222,7 +242,7 @@ async def _compose_config(
     Returns:
         {"success": bool, "config": str} - rendered YAML
     """
-    args = ["-p", project, "config"]
+    args = [*await _project_args(project, project_dir), "config"]
     result = await _run_compose(args, cwd=project_dir)
     if not result["success"]:
         return result
@@ -292,20 +312,22 @@ def register_tools(mcp=None) -> None:
     if mcp is None:
         mcp = get_mcp()
 
-    @mcp.tool()
+    @mcp.tool(annotations=DESTRUCTIVE)
     async def compose_operations(
         operation: Annotated[
             Literal["list", "ps", "up", "down", "logs", "build", "config", "debug"], "Operation to perform."
         ],
         project: Annotated[str | None, "Compose project name (required for up/down/logs/build/config/debug)."] = None,
-        services: Annotated[str | None, "Comma-separated service names for up/build/logs."] = None,
+        services: Annotated[str | None, "Service names: comma-separated for up, one name for build and logs."] = None,
         detach: Annotated[bool, "Run in background (up only)."] = True,
         build: Annotated[bool, "Rebuild images before starting (up only)."] = False,
         no_cache: Annotated[bool, "Disable build cache (build only)."] = False,
         volumes: Annotated[bool, "Remove named volumes (down only)."] = False,
         tail: Annotated[int, "Log lines per service (logs only)."] = 100,
         all_projects: Annotated[bool, "Include stopped projects (list only)."] = False,
-        project_dir: Annotated[str | None, "Working directory with compose file."] = None,
+        project_dir: Annotated[
+            str | None, "Folder with the compose file. Needed for a project that Docker does not know yet."
+        ] = None,
     ) -> dict[str, Any]:
         """Docker Compose CRUD and debug operations.
 
@@ -315,13 +337,15 @@ def register_tools(mcp=None) -> None:
         ## Examples
         compose_operations(operation="list", all_projects=True)
         compose_operations(operation="up", project="myapp", build=True)
-        compose_operations(operation="logs", project="myapp", service="web", tail=50)
+        compose_operations(operation="logs", project="myapp", services="web", tail=50)
         compose_operations(operation="debug", project="myapp")
         """
-        svc_list = services.split(",") if services else None
+        svc_list = [name.strip() for name in services.split(",")] if services else None
         if operation == "list":
             return await _compose_list(all=all_projects)
-        elif operation == "ps":
+        if not project:
+            return {"success": False, "error": f"project is required for {operation}"}
+        if operation == "ps":
             return await _compose_ps(project=project)
         elif operation == "up":
             return await _compose_up(
@@ -330,9 +354,9 @@ def register_tools(mcp=None) -> None:
         elif operation == "down":
             return await _compose_down(project=project, volumes=volumes, project_dir=project_dir)
         elif operation == "logs":
-            return await _compose_logs(project=project, tail=tail, project_dir=project_dir)
+            return await _compose_logs(project=project, service=services, tail=tail, project_dir=project_dir)
         elif operation == "build":
-            return await _compose_build(project=project, no_cache=no_cache, project_dir=project_dir)
+            return await _compose_build(project=project, service=services, no_cache=no_cache, project_dir=project_dir)
         elif operation == "config":
             return await _compose_config(project=project, project_dir=project_dir)
         elif operation == "debug":

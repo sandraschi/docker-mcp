@@ -3,22 +3,30 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import subprocess
 from typing import Annotated, Any
 
+from dockermcp.annotations import DESTRUCTIVE
 from dockermcp.docker_context import docker_available, docker_error
 from dockermcp.mcp_instance import mcp
+from dockermcp.tools.compose.compose_management import _compose_config, _compose_ps, _parse_json_rows
 
 
-async def _run_cmd(cmd: list[str], timeout: int = 300) -> dict[str, Any]:
+async def _run_cmd(cmd: list[str], timeout: int = 1800) -> dict[str, Any]:
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            raise
         out = stdout.decode("utf-8", errors="replace").strip()
         err = stderr.decode("utf-8", errors="replace").strip()
         if proc.returncode != 0:
@@ -30,7 +38,7 @@ async def _run_cmd(cmd: list[str], timeout: int = 300) -> dict[str, Any]:
         return {"success": False, "error": "docker not found on PATH"}
 
 
-@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False})
+@mcp.tool(annotations=DESTRUCTIVE)
 async def docker_backup(
     operation: Annotated[str, "Operation: save_image, load_image, backup_volume, restore_volume, export_compose."],
     image: Annotated[str | None, "Image name:tag for save_image/load_image."] = None,
@@ -45,14 +53,15 @@ async def docker_backup(
     Docker data is NOT one big blob - it's split into:
     - **Images** (read-only templates) - export/import with `docker save` / `docker load`
     - **Volumes** (persistent data like DBs, configs) - backup via tar archive
-    - **Compose projects** (YAML + volumes + metadata) - export all of the above
+    - **Compose projects** - compose file, container list and images; back up their volumes separately
 
     ## Operations
     - **save_image**: Export one or more images to a .tar file via `docker save`.
     - **load_image**: Import images from a .tar file via `docker load`.
     - **backup_volume**: Backup a Docker volume's data to a .tar.gz file.
-    - **restore_volume**: Restore a Docker volume from a .tar.gz backup file.
-    - **export_compose**: Archive a compose project directory + volume data.
+    - **restore_volume**: Unpack a .tar.gz backup into a volume. Files with the same name are overwritten.
+    - **export_compose**: Save a compose project's config, container list and images to a folder.
+      Volume data is NOT included; use backup_volume for each volume.
 
     ## Return Format
     {"success": bool, "operation": str, "message": str, "data": {...}}
@@ -159,41 +168,50 @@ async def docker_backup(
     elif operation == "export_compose":
         if not project or not output_path:
             return {"success": False, "error": "project and output_path required"}
-        os.makedirs(output_path, exist_ok=True)
         steps = []
-        config_result = await _run_cmd(["docker", "compose", "-p", project, "config"])
-        if config_result["success"]:
-            config_path = os.path.join(output_path, "docker-compose.yml")
-            with open(config_path, "w") as f:
-                f.write(config_result["output"])
-            steps.append(f"Config saved to {config_path}")
-        ps_result = await _run_cmd(["docker", "compose", "-p", project, "ps", "--format", "json"])
-        if ps_result["success"]:
-            with open(os.path.join(output_path, "containers.json"), "w") as f:
-                f.write(ps_result["output"])
-            steps.append("Container list saved")
+        errors = []
+        ps_result = await _compose_ps(project)
+        if not ps_result.get("containers"):
+            return {
+                "success": False,
+                "operation": operation,
+                "error": ps_result.get("error") or f"No containers found for project {project}",
+            }
         images_path = os.path.join(output_path, "images")
         os.makedirs(images_path, exist_ok=True)
+        with open(os.path.join(output_path, "containers.json"), "w", encoding="utf-8") as f:
+            json.dump(ps_result["containers"], f, indent=2)
+        steps.append("Container list saved")
+        config_result = await _compose_config(project)
+        if config_result["success"]:
+            config_path = os.path.join(output_path, "docker-compose.yml")
+            with open(config_path, "w", encoding="utf-8") as f:
+                f.write(config_result["config"])
+            steps.append(f"Config saved to {config_path}")
+        else:
+            errors.append(f"Config: {config_result['error']}")
         img_result = await _run_cmd(["docker", "compose", "-p", project, "images", "--format", "json"])
-        if img_result["success"] and img_result["output"]:
-            import json
-
-            try:
-                images = [json.loads(line) for line in img_result["output"].split("\n") if line.strip()]
-                for img in images:
-                    tag = img.get("Image", img.get("image", "unknown")).replace("/", "_").replace(":", "_")
-                    save_result = await _run_cmd(
-                        ["docker", "save", "-o", os.path.join(images_path, f"{tag}.tar"), img.get("ID", "")]
-                    )
-                    if save_result["success"]:
-                        steps.append(f"Saved image {tag}")
-            except json.JSONDecodeError:
-                steps.append("Could not parse image list")
+        if not img_result["success"]:
+            errors.append(f"Image list: {img_result['error']}")
+        saved = set()
+        for img in _parse_json_rows(img_result.get("output", "")):
+            image_ref = f"{img.get('Repository')}:{img.get('Tag')}"
+            if image_ref in saved:
+                continue
+            saved.add(image_ref)
+            tar_name = image_ref.replace("/", "_").replace(":", "_") + ".tar"
+            save_result = await _run_cmd(["docker", "save", "-o", os.path.join(images_path, tar_name), image_ref])
+            if save_result["success"]:
+                steps.append(f"Saved image {image_ref}")
+            else:
+                errors.append(f"Image {image_ref}: {save_result['error']}")
         return {
-            "success": True,
+            "success": not errors,
             "operation": operation,
-            "message": f"Compose project {project} exported to {output_path}",
-            "data": {"project": project, "output_path": output_path, "steps": steps},
+            "message": f"Compose project {project} exported to {output_path} (without volume data)"
+            if not errors
+            else f"Compose project {project} exported only in part: {'; '.join(errors)}",
+            "data": {"project": project, "output_path": output_path, "steps": steps, "errors": errors},
         }
 
     return {"success": False, "operation": operation, "error": f"Unknown operation: {operation}"}

@@ -26,7 +26,9 @@ def register_all_tools(mcp=None) -> None:
     import dockermcp.tools.agentic_container_workflow as _aw
     import dockermcp.tools.agentic_workflows as _awf
     import dockermcp.tools.container_analysis as _ca
+    import dockermcp.tools.container_control as _cc
     import dockermcp.tools.docker_backup as _db
+    from dockermcp.tools.compose.compose_management import register_tools as register_compose_tools
     from dockermcp.tools.containers import list_containers as _lc
     from dockermcp.tools.desktop import (
         docker_daemon_recover,
@@ -46,6 +48,7 @@ def register_all_tools(mcp=None) -> None:
         _aw,
         _awf,
         _ca,
+        _cc,
         _db,
         _lc,
         _im,
@@ -61,6 +64,7 @@ def register_all_tools(mcp=None) -> None:
         register_reconnect_tool(),
     ]
 
+    register_compose_tools(mcp)
     register_fleet_surface(mcp)
     _registered = True
     logger.info("Docker MCP tools and fleet surface registered")

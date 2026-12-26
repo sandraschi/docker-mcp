@@ -33,16 +33,9 @@ async def execute_tool(tool_name: str, query: str) -> dict[str, Any]:
     start = time.monotonic()
 
     if tool_name == "list_containers":
-        q = query.lower()
-        params = {"all_states": True}
-        if "running" in q:
-            params = {"all_states": False}
-    elif tool_name == "list_images":
-        params = {"all": True}
-    elif tool_name == "get_disk_usage":
-        params = {"include_disk_usage": True, "include_swarm_info": False}
-    elif tool_name == "get_disk_usage":
-        params = {"detailed": True}
+        params = {"params": {"all_states": "running" not in query.lower()}}
+    elif tool_name in ("get_system_info", "get_disk_usage"):
+        params = {"request": {}}
 
     tool = next((t for t in (await mcp.list_tools()) if t.name == tool_name), None)
     if not tool:
