@@ -55,9 +55,10 @@ def _run_stdio() -> None:
 def _run_example(name: str) -> None:
     import runpy
 
-    from docker_mcp.examples_api import _example_path
-
-    path = _example_path(name)
+    # Without importing the server: the script only needs fastmcp, and the output stays free of server logs.
+    path = ROOT / "examples" / name
+    if Path(name).name != name or path.suffix != ".py" or not path.is_file():
+        sys.exit(f"Unknown example: {name}")
     sys.argv = [str(path)]
     runpy.run_path(str(path), run_name="__main__")
 
