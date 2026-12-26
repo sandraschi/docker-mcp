@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from prefab_ui.components import Badge, Card, Metric, Row
+from prefab_ui.components import Badge, Card, CardContent, CardHeader, CardTitle, Metric, Row
+
+
+def _card(title: str, badges: list[str], rows: list) -> Card:
+    """A titled card. Card itself has no title or badges, it silently ignores them."""
+    header = CardHeader(children=[CardTitle(title), Row(children=[Badge(label=text) for text in badges])])
+    return Card(children=[header, CardContent(children=rows)])
 
 
 def build_containers_card(result: dict) -> Card:
@@ -23,40 +29,30 @@ def build_containers_card(result: dict) -> Card:
             )
         )
     running = sum(1 for c in containers if str(c.get("state", c.get("status", ""))).lower() == "running")
-    return Card(
-        children=rows or [Metric(label="Containers", value="0")],
-        title="Docker Containers",
-        badges=[
-            Badge(label=f"{len(containers)} total"),
-            Badge(label=f"{running} running"),
-        ],
+    return _card(
+        "Docker Containers",
+        [f"{len(containers)} total", f"{running} running"],
+        rows or [Metric(label="Containers", value="0")],
     )
 
 
 def build_desktop_status_card(result: dict) -> Card:
     """Visual card for Docker Desktop / daemon health."""
-    data = result if isinstance(result, dict) else {}
-    healthy = data.get("healthy", data.get("daemon_responsive", True))
+    data = result.get("data") or {}
+    checks = data.get("checks") or {}
+    healthy = data.get("daemon_healthy") is True
+    summary = checks.get("container_summary") or {}
     rows = [
         Row(
             children=[
-                Metric(label="Daemon", value="OK" if healthy else "Degraded"),
-                Metric(
-                    label="Containers",
-                    value=str(len(data.get("recent_containers", data.get("containers", [])))),
-                ),
-                Metric(
-                    label="Images",
-                    value=str(len(data.get("recent_images", data.get("images", [])))),
-                ),
+                Metric(label="Daemon", value="OK" if healthy else "Not answering"),
+                Metric(label="Running", value=str(summary.get("running", "-"))),
+                Metric(label="Stopped", value=str(summary.get("stopped", "-"))),
+                Metric(label="Version", value=str((checks.get("docker_version") or {}).get("version", "-"))),
             ]
         )
     ]
-    return Card(
-        children=rows,
-        title="Docker Desktop Status",
-        badges=[Badge(label="Healthy" if healthy else "Check daemon")],
-    )
+    return _card("Docker Desktop Status", ["Healthy" if healthy else "Check daemon"], rows)
 
 
 def build_images_card(result: dict, limit: int = 12) -> Card:
@@ -80,13 +76,11 @@ def build_images_card(result: dict, limit: int = 12) -> Card:
                 ]
             )
         )
-    return Card(
-        children=rows or [Metric(label="Images", value="0")],
-        title="Docker Images",
-        badges=[
-            Badge(label=f"{len(images)} total"),
-            Badge(label=f"{sum(1 for i in images if i.get('repo_tags', i.get('RepoTags', [])))} tagged"),
-        ],
+    tagged = sum(1 for i in images if i.get("repo_tags", i.get("RepoTags", [])))
+    return _card(
+        "Docker Images",
+        [f"{len(images)} total", f"{tagged} tagged"],
+        rows or [Metric(label="Images", value="0")],
     )
 
 
@@ -107,4 +101,4 @@ def build_system_info_card(result: dict) -> Card:
             ]
         )
     ]
-    return Card(children=rows, title="Docker Engine", badges=[Badge(label="System")])
+    return _card("Docker Engine", ["System"], rows)

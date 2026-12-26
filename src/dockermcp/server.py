@@ -6,7 +6,6 @@ This module initializes and runs the Docker MCP server with FastMCP 3.1+ compati
 Includes both MCP stdio transport and FastAPI HTTP server for the webapp.
 """
 
-import asyncio
 import logging
 import sys
 import threading
@@ -98,7 +97,7 @@ def main(web_bridge: bool = True) -> None:
 
         # Start MCP stdio server
         logger.info("Starting Docker MCP server with stdio transport...")
-        asyncio.run(run_server(mcp, server_name="docker-mcp"))
+        run_server(mcp, server_name="docker-mcp")
     except KeyboardInterrupt:
         logger.info("Shutting down Docker MCP server...")
     except Exception as e:

@@ -1,25 +1,10 @@
-"""
-FastMCP 3.3+ Sampling with Tools Orchestration (SEP-1577)
-
-These tools demonstrate SEP-1577: Sampling with tools, enabling agentic workflows
-where servers borrow the client's LLM and autonomously control tool execution.
-
-Benefits:
-- Eliminates client round-trips for complex multi-step operations
-- LLM autonomously orchestrates tool usage decisions
-- Server controls execution flow and logic
-- Massive efficiency gains for container orchestration
-
-CONTAINER ORCHESTRATION WORKFLOWS:
-- "Deploy microservices stack" → autonomous container deployment, networking, service orchestration
-- "Set up development environment" → autonomous multi-service setup, dependencies, configuration
-- "Scale application cluster" → intelligent resource allocation, load balancing
-"""
+"""Plan a container workflow with the client's LLM, or a local one, through MCP sampling."""
 
 import logging
 
 from fastmcp import Context
 
+from dockermcp.annotations import READ_ONLY
 from dockermcp.mcp_instance import mcp
 
 logger = logging.getLogger(__name__)
@@ -49,41 +34,29 @@ def build_error_response(**kwargs) -> dict:
     }
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def agentic_container_workflow(
     workflow_prompt: str, available_tools: list[str], max_iterations: int = 5, context: Context | None = None
 ) -> dict:
     """
-    Execute agentic container workflows using FastMCP 2.14.1+ sampling with tools.
+    Ask an LLM for a step-by-step plan of a container workflow. It runs nothing itself.
 
-    This tool demonstrates SEP-1577 by enabling the server's LLM to autonomously
-    orchestrate complex container operations without client round-trips.
-
-    MASSIVE EFFICIENCY GAINS:
-    - LLM autonomously decides tool usage and sequencing
-    - No client mediation for multi-step container operations
-    - Structured validation and error recovery
-    - Parallel processing capabilities
-
-    CONTAINER WORKFLOW EXAMPLES:
-    - "Deploy microservices stack" → autonomous container deployment, networking
-    - "Set up development environment" → multi-service orchestration, configuration
-    - "Scale application cluster" → intelligent resource allocation, load balancing
+    Uses the MCP client's LLM if the client supports sampling, otherwise the configured
+    Ollama / LM Studio server (DOCKER_MCP_SAMPLING_BASE_URL, DOCKER_MCP_SAMPLING_MODEL).
+    To carry out a deploy, cleanup or diagnosis use agentic_workflow.
 
     Args:
-        workflow_prompt: Description of the container workflow to execute
-        available_tools: List of container tool names to make available to the LLM
-        max_iterations: Maximum LLM-tool interaction loops (default: 5)
+        workflow_prompt: Description of the container workflow to plan
+        available_tools: Tool names the plan may use
+        max_iterations: Maximum number of steps in the plan (default: 5)
 
     Returns:
-        Structured response with workflow execution results
+        The plan in result.final_output, or success=false if no LLM could be reached
 
     Example:
-        # Deploy microservices stack workflow
-        result = await agentic_container_workflow(
+        agentic_container_workflow(
             workflow_prompt="Deploy my web application stack",
-            available_tools=["create_container", "setup_networking", "configure_volumes"],
-            max_iterations=10
+            available_tools=["pull_image", "create_network", "manage_container"],
         )
     """
     try:
@@ -119,47 +92,36 @@ async def agentic_container_workflow(
             "Respond with a concise plan and which tools to call."
         )
         user_msg = f"Workflow (max {max_iterations} steps): {workflow_prompt}"
+        reason = "The MCP client offers no sampling"
 
         if context is not None and hasattr(context, "sample"):
             try:
-                reply = await context.sample(
-                    messages=[
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": user_msg},
-                    ],
-                )
+                reply = await context.sample(user_msg, system_prompt=system)
                 text = getattr(reply, "text", None) or str(reply)
                 return build_success_response(
                     operation="agentic_container_workflow",
-                    summary="Agentic response via FastMCP sampling",
+                    summary="Plan written; no tool was run",
                     result={
                         "final_output": text,
                         "iterations": 1,
                         "executed_tools": [],
                         "sampling_used": True,
                     },
-                    next_steps=[
-                        "Execute suggested tools manually or re-run with a sampling-capable client",
-                    ],
+                    next_steps=["Call the tools named in the plan"],
+                    sampling_used=True,
                 )
             except Exception as sample_exc:
-                logger.warning("Sampling failed, falling back: %s", sample_exc)
+                logger.warning("Sampling failed: %s", sample_exc)
+                reason = str(sample_exc)
 
-        return build_success_response(
-            operation="agentic_container_workflow",
-            summary="Structured fallback (no sampling from client)",
-            result={
-                "final_output": (
-                    f"Task: {workflow_prompt}. Configure Ollama/LM Studio and use a "
-                    "sampling-capable MCP host (Cursor, Claude Desktop) for full agentic loops."
-                ),
-                "iterations": 0,
-                "executed_tools": available_tools[:3],
-                "sampling_used": False,
-            },
-            suggestions=[
-                "Set DOCKER_MCP_SAMPLING_BASE_URL to your OpenAI-compatible endpoint",
-                "Ensure the MCP client supports FastMCP 3.3 sampling",
+        return build_error_response(
+            error=f"No LLM available: {reason}",
+            error_code="SAMPLING_UNAVAILABLE",
+            message="No plan was made and no tool was run",
+            recovery_options=[
+                "Start Ollama or LM Studio, or set DOCKER_MCP_SAMPLING_BASE_URL and DOCKER_MCP_SAMPLING_MODEL",
+                "Use an MCP client that supports sampling",
+                "Use agentic_workflow, which needs no LLM",
             ],
         )
     except Exception as e:

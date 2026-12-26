@@ -46,7 +46,8 @@ def register_fleet_surface(mcp) -> None:
     @mcp.resource("resource://docker-mcp/capabilities")
     def docker_mcp_capabilities() -> str:
         return (
-            "docker-mcp: FastMCP 3.3+, sampling (Ollama/LM Studio), agentic_container_workflow, "
+            "docker-mcp: containers, images, volumes, networks, Compose, backup, GPU, Docker Desktop recovery; "
+            "sampling (Ollama/LM Studio), agentic_workflow, agentic_container_workflow, "
             "prefab cards, MCP prompts, webapp /logs + LLM glom-on. Transports: stdio, HTTP."
         )
 
@@ -65,14 +66,12 @@ def register_fleet_surface(mcp) -> None:
         return build_containers_card(result if isinstance(result, dict) else {})
 
     @mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False})
-    async def docker_desktop_status_card(
-        autofix: Annotated[bool, Field(description="Attempt auto-fix if daemon is hung")] = False,
-    ):
+    async def docker_desktop_status_card():
         """Docker Desktop / daemon status as a Prefab card."""
         from dockermcp.prefabs import build_desktop_status_card
         from dockermcp.tools.desktop.desktop_status import docker_desktop_status
 
-        result = await docker_desktop_status(autofix=autofix)
+        result = await docker_desktop_status()
         payload = result.model_dump() if hasattr(result, "model_dump") else result
         return build_desktop_status_card(payload if isinstance(payload, dict) else {})
 
@@ -97,7 +96,7 @@ def register_fleet_surface(mcp) -> None:
             get_system_info,
         )
 
-        result = await get_system_info(SystemInfoRequest(include_disk_usage=True, include_swarm_info=False))
+        result = await get_system_info(SystemInfoRequest(include_disk_usage=False, include_swarm_info=False))
         payload = result.model_dump() if hasattr(result, "model_dump") else result
         return build_system_info_card(payload if isinstance(payload, dict) else {})
 
