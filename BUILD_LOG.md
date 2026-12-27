@@ -15,6 +15,7 @@ need `VCRUNTIME140.dll` (import table checked, BUG-139).
 | 4 | The bundle guides and examples named tools and parameters that do not exist. | Rewritten and checked against the schemas of the running server. |
 | 5 | CI could not run: its `uv sync --group dev` installed neither ruff nor pytest, the test folder failed the lint, and the browser tests started a module that does not exist and had no Playwright package. | `dev` group completed, tests cleaned, `web_sota/playwright.config.ts` starts the real backend and the pages. Set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to run it next to a dev stack. |
 | 6 | `npx playwright install` with a global Playwright removes browser versions of other installs. | Set `PLAYWRIGHT_SKIP_BROWSER_GC=1` first. |
+| 7 | First screen test (2026-12-27) stopped: the app started a 3.4.0 backend. Installers up to June 2026 put `docker-mcp-backend.exe` beside the app, updates and the uninstaller leave it there, and `backend.rs` looked there first. | `backend.rs` looks only in `resources\`; the installer deletes the old copy. Tested by updating over such a folder. |
 
 Checked with the packaged backend: all 51 tools over stdio except the ones below, all GET routes, 19 pages,
 the skill, an example dry run, and the bundle from a clean unpack.

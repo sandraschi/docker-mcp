@@ -45,17 +45,14 @@ fn log_line(app: &AppHandle, message: &str) {
 }
 
 fn resolve_bundled_backend(app: &AppHandle) -> Result<PathBuf, String> {
-    let mut tried = Vec::new();
-    if let Ok(path) = app.path().resolve(BACKEND_NAME, BaseDirectory::Resource) {
-        tried.push(path.display().to_string());
-        if path.exists() { return Ok(path); }
-    }
-    let resources_path = format!("resources/{BACKEND_NAME}");
-    if let Ok(path) = app.path().resolve(&resources_path, BaseDirectory::Resource) {
-        tried.push(path.display().to_string());
-        if path.exists() { return Ok(path); }
-    }
-    Err(format!("bundled backend missing (tried: {})", tried.join("; ")))
+    // Only resources/: installers up to June 2026 put the backend beside the app, and that old copy
+    // survives updates. Looking there first started a 3.4.0 backend under a 3.6.0 app.
+    let path = app
+        .path()
+        .resolve(format!("resources/{BACKEND_NAME}"), BaseDirectory::Resource)
+        .map_err(|e| format!("no resource folder: {e}"))?;
+    if path.exists() { return Ok(path); }
+    Err(format!("bundled backend missing: {}", path.display()))
 }
 
 pub fn materialize_backend(app: &AppHandle) -> Result<PathBuf, String> {

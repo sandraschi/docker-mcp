@@ -24,6 +24,8 @@
 
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro KillFleetSidecars
+  ; Installers up to June 2026 put the backend here; it now lives in resources\.
+  Delete "$INSTDIR\docker-mcp-backend.exe"
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
