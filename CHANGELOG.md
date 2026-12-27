@@ -25,6 +25,10 @@
   shown as an error.
 - An update over an installation from June 2026 or older kept starting the old backend. The app uses only its own
   backend now, and the installer removes the old one.
+- With `DOCKER_HOST` set, the server used the local Docker when the chosen one did not answer, so a prune could hit the
+  wrong computer. It now reports the failure instead.
+- Without Docker, every page says that Docker is not running; pages showed Python errors, Reports and Compose nothing.
+- The sidebar scrolls in a low window; its last entries were out of reach.
 - Volumes page: showed "0 in use" for every volume.
 - Prune previews list what would really be removed.
 - `docker_desktop_status_card` said "OK" for a stopped engine; planner and LLM tools claimed success without a result.

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from dockermcp import docker_context
 from dockermcp.mcp_instance import get_mcp
 from dockermcp.tools import agentic_workflows
 from dockermcp.tools.compose import compose_management
@@ -122,6 +123,25 @@ def test_image_prune_with_nothing_to_delete(images):
     result = asyncio.run(image_management.prune_images(filters={}, dry_run=False))
     assert result["status"] == "success"
     assert result["count"] == 0
+
+
+@pytest.mark.parametrize(("host", "tried"), [("tcp://10.0.0.9:2376", 1), ("", 3)])
+def test_a_chosen_engine_is_never_replaced_by_the_local_one(monkeypatch, host, tried):
+    attempts = []
+
+    def refuse(**kwargs):
+        attempts.append(kwargs)
+        raise docker_context.docker.errors.DockerException("unreachable")
+
+    for name in ("docker_client", "docker_available", "docker_error"):
+        monkeypatch.setattr(docker_context, name, getattr(docker_context, name))
+    monkeypatch.setattr(docker_context, "_sync_dependent_modules", lambda: None)
+    monkeypatch.setattr(docker_context.sys, "platform", "win32")
+    monkeypatch.setattr(docker_context.docker, "from_env", refuse)
+    monkeypatch.setattr(docker_context.docker, "DockerClient", refuse)
+    monkeypatch.setenv("DOCKER_HOST", host)
+    assert docker_context.initialize_docker_connection() is False
+    assert len(attempts) == tried
 
 
 @pytest.fixture

@@ -9,9 +9,31 @@ import httpx
 import pytest
 from fastapi import HTTPException
 from fastapi.security import HTTPBasicCredentials
+from fastapi.testclient import TestClient
 
 from docker_mcp import web, web_queries
 from docker_mcp.auth import authenticate
+from dockermcp import docker_context
+from dockermcp.tools.compose import compose_management
+from server import web_app
+
+
+@pytest.mark.parametrize("page", ["containers", "images", "volumes", "networks", "system", "disk", "junk"])
+def test_every_page_says_in_plain_words_that_docker_is_off(monkeypatch, page):
+    def refuse():
+        raise web_queries.DockerUnavailable("HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded")
+
+    monkeypatch.setattr(web_queries, "require_client", refuse)
+    answer = TestClient(web_app).get(f"/api/{page}")
+    assert answer.status_code == 503
+    assert answer.json()["detail"] == web.DOCKER_NOT_RUNNING
+
+
+def test_compose_says_in_plain_words_that_docker_is_off(monkeypatch):
+    monkeypatch.setattr(docker_context, "docker_available", False)
+    monkeypatch.setattr(compose_management, "docker_available", False)
+    answer = TestClient(web_app).get("/api/compose/projects").json()
+    assert answer == {"success": False, "error": web.DOCKER_NOT_RUNNING}
 
 
 def test_chat_needs_no_login_by_default(monkeypatch):

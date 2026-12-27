@@ -105,9 +105,10 @@ def initialize_docker_connection() -> bool:
     try:
         logger.info("Attempting to connect to Docker daemon...")
         client = None
-        # On Windows, try standard from_env first, then explicitly try desktop-linux pipe if needed
+        # On Windows, try standard from_env first, then explicitly try desktop-linux pipe if needed.
+        # Never when the user chose an engine: a prune meant for DOCKER_HOST must not reach the local one.
         candidate_urls = [None]
-        if sys.platform == "win32":
+        if sys.platform == "win32" and not os.environ.get("DOCKER_HOST"):
             candidate_urls.extend(["npipe:////./pipe/dockerDesktopLinuxEngine", "npipe:////./pipe/docker_engine"])
 
         last_exc = None

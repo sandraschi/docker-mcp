@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from collections.abc import AsyncGenerator
 from typing import Literal
 from urllib.parse import unquote
@@ -104,12 +105,19 @@ def _serialize_tool_result(result):
     return {"text": "\n".join(str(item) for item in texts)}
 
 
+logger = logging.getLogger(__name__)
+
+# Shown on every page; scripts/cua-nsis-config.json looks for it on a PC without Docker.
+DOCKER_NOT_RUNNING = "Docker is not running or cannot be reached. Start Docker Desktop, then click Refresh."
+
+
 async def _in_thread(fn, *args, **kwargs):
     """Run blocking docker-py work off the event loop."""
     try:
         return await asyncio.to_thread(fn, *args, **kwargs)
     except DockerUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.warning("Docker cannot be reached: %s", exc)
+        raise HTTPException(status_code=503, detail=DOCKER_NOT_RUNNING) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except (NotFound, ImageNotFound) as exc:
@@ -394,9 +402,13 @@ def setup_webapp(app: FastAPI, mcp_app: FastMCP, mcp_http_app=None):
 
     @app.get("/api/compose/projects")
     async def api_compose_projects(all_: bool = Query(False, alias="all")):
+        from dockermcp import docker_context
         from dockermcp.tools.compose.compose_management import _compose_list
 
-        return await _compose_list(all=all_)
+        result = await _compose_list(all=all_)
+        if not result["success"] and not docker_context.docker_available:
+            result["error"] = DOCKER_NOT_RUNNING
+        return result
 
     @app.get("/api/compose/ps")
     async def api_compose_ps(project: str = Query(...)):

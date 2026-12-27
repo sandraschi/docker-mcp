@@ -46,7 +46,7 @@ def create_app() -> FastAPI:
             except Exception:
                 client = None
         candidate_urls = [None]
-        if sys.platform == "win32":
+        if sys.platform == "win32" and not os.environ.get("DOCKER_HOST"):
             candidate_urls.extend(["npipe:////./pipe/dockerDesktopLinuxEngine", "npipe:////./pipe/docker_engine"])
         for base_url in candidate_urls:
             try:
