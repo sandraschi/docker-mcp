@@ -11,7 +11,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/sandraschi/docker-mcp/releases/download/v3.6.0/docker-mcp-3.6.0.mcpb",
-      "fileSha256": "2d0059535ad7c9dcc153d2a831ecdc49be8930feecb6305c582f74ac68329fb2",
+      "fileSha256": "8e15e343510da21b864e6cac28f797011e430d1b9abb2f439d1c778352dc8378",
       "transport": {
         "type": "stdio"
       }

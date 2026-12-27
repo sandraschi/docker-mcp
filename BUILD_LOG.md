@@ -4,7 +4,7 @@ Running record of installer / bundle builds, failures, and fixes.
 
 ## 2026-12-26 - v3.6.0
 
-Built in a fresh clone of `ab71c1a` with Python 3.12: installer 39.5 MB, backend 36.9 MB, bundle 439 KB. The shell exe does not
+Built in a fresh clone of `9b059b6` with Python 3.12: installer 39.5 MB, backend 36.9 MB, bundle 439 KB. The shell exe does not
 need `VCRUNTIME140.dll` (import table checked, BUG-139).
 
 | # | Problem | Fix |
@@ -16,6 +16,12 @@ need `VCRUNTIME140.dll` (import table checked, BUG-139).
 | 5 | CI could not run: its `uv sync --group dev` installed neither ruff nor pytest, the test folder failed the lint, and the browser tests started a module that does not exist and had no Playwright package. | `dev` group completed, tests cleaned, `web_sota/playwright.config.ts` starts the real backend and the pages. Set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to run it next to a dev stack. |
 | 6 | `npx playwright install` with a global Playwright removes browser versions of other installs. | Set `PLAYWRIGHT_SKIP_BROWSER_GC=1` first. |
 | 7 | First screen test (2026-12-27) stopped: the app started a 3.4.0 backend. Installers up to June 2026 put `docker-mcp-backend.exe` beside the app, updates and the uninstaller leave it there, and `backend.rs` looked there first. | `backend.rs` looks only in `resources\`; the installer deletes the old copy. Tested by updating over such a folder. |
+| 8 | With `DOCKER_HOST` set and unreachable, the server used the local Docker, while Compose followed `DOCKER_HOST`. | The local pipes are tried only without `DOCKER_HOST`. |
+| 9 | Without Docker, pages showed raw Python errors, and Reports and Compose hid the failure. The sidebar did not scroll. | One plain message on every page; the sidebar scrolls. |
+
+Installer test in Windows Sandbox on 2026-12-27: 13 of 13 phases, first start, complete stop, start after a crash, and the
+update from the published 3.5.0 installer. The sandbox has no Docker, so the pages were tested there without an engine;
+with an engine they were tested from the packaged backend in a browser.
 
 Checked with the packaged backend: all 51 tools over stdio except the ones below, all GET routes, 19 pages,
 the skill, an example dry run, and the bundle from a clean unpack.
