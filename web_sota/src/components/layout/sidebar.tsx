@@ -76,7 +76,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {collapsed && <Box className="h-6 w-6 shrink-0 text-blue-500" aria-hidden />}
       </div>
 
-      <nav className="flex-1 space-y-1 p-2">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
         {navItems.map((item) => {
           const isActive =
             item.href === "/"

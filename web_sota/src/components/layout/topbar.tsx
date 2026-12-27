@@ -54,7 +54,7 @@ export function Topbar() {
   const dockerDown = state === "connected" && dockerAvailable === false;
   const cls = dockerDown ? colorMap.offline : colorMap[state] || colorMap.connecting;
   const label = dockerDown
-    ? `Docker down${lastError ? ` (${lastError.slice(0, 40)})` : ""}`
+    ? "Docker down"
     : state === "connected" && dockerVersion
       ? `Online · Docker ${dockerVersion}`
       : labelMap[state] || labelMap.connecting;

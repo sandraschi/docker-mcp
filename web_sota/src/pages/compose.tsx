@@ -128,6 +128,7 @@ const fileSortValue = (f: ComposeFile, key: string): string | number => {
 
 export function Compose() {
   const [projects, setProjects] = useState<ComposeProject[]>([]);
+  const [projectsError, setProjectsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [containers, setContainers] = useState<ComposeContainer[]>([]);
@@ -158,8 +159,10 @@ export function Compose() {
       const r = await fetch(`${API}/compose/projects?all=true`);
       const data = await r.json();
       setProjects(data.projects ?? []);
+      setProjectsError(data.success ? "" : (data.detail ?? data.error ?? `HTTP ${r.status}`));
     } catch {
       setProjects([]);
+      setProjectsError("The backend does not answer.");
     } finally {
       setLoading(false);
     }
@@ -791,7 +794,9 @@ export function Compose() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <div className="xl:col-span-1 space-y-2">
           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Projects</h3>
-          {projects.length === 0 ? (
+          {projectsError ? (
+            <p className="text-sm text-red-300">{projectsError}</p>
+          ) : projects.length === 0 ? (
             <p className="text-sm text-slate-500">No compose projects found.</p>
           ) : (
             <div className="space-y-1">

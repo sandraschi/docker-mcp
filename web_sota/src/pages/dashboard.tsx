@@ -100,8 +100,8 @@ export function Dashboard() {
   const fetchSystem = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/api/system`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.detail || `The backend answered HTTP ${res.status}.`);
       setData((prev) => ({
         ...prev,
         system_info: json.system_info ?? null,
@@ -111,7 +111,8 @@ export function Dashboard() {
       setError(null);
     } catch (e) {
       setSection("system", "error");
-      setError(e instanceof Error ? e.message : "Backend unreachable");
+      // fetch() itself fails with a TypeError when nothing answers
+      setError(e instanceof TypeError ? "The backend does not answer." : (e as Error).message);
     }
   }, [setSection]);
 
@@ -260,7 +261,7 @@ export function Dashboard() {
           <CardContent className="flex items-center gap-3 pt-6">
             <AlertCircle className="h-8 w-8 text-red-500 shrink-0" />
             <div className="flex-1">
-              <p className="text-red-200">{error} — Is the backend running and Docker available?</p>
+              <p className="text-red-200">{error}</p>
             </div>
             <RestartDockerButton onRecovered={() => void refreshAll()} />
           </CardContent>

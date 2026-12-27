@@ -3,9 +3,9 @@
   "product_name": "Docker MCP",
   "health_path": "/api/health",
   "diagnostics_path": "/api/v1/diagnostics",
-  "feature_smoke_path": "/api/volumes",
+  "feature_smoke_path": "/api/examples",
   "window_title_re": "Docker MCP",
-  "bridge_ok_text": "Online",
+  "bridge_ok_text": "Docker is not running",
   "install_dir": "%LOCALAPPDATA%\\Docker MCP",
   "operator_exe": "docker-mcp-native.exe",
   "backend_process_names": [

@@ -131,7 +131,11 @@ export function Reports() {
         fetch(`${API_BASE}/api/dashboard`),
         fetch(`${API_BASE}/api/junk`),
       ]);
-      const sys = sysRes.ok ? await sysRes.json() : null;
+      if (!sysRes.ok) {
+        const body = await sysRes.json().catch(() => ({}));
+        throw new Error(body.detail || `The backend answered HTTP ${sysRes.status}.`);
+      }
+      const sys = await sysRes.json();
       const diskJson = diskRes.ok ? await diskRes.json() : null;
       const dash = dashRes.ok ? await dashRes.json() : null;
       const junk = junkRes.ok ? await junkRes.json() : null;
